@@ -56,7 +56,9 @@ class KeywordOptimizer:
 
         self.client = OpenAI(
             api_key=self.api_key,
-            base_url=self.base_url
+            base_url=self.base_url,
+            timeout=15,
+            max_retries=0,
         )
         self.model = model_name or settings.KEYWORD_OPTIMIZER_MODEL_NAME
     
@@ -192,6 +194,7 @@ class KeywordOptimizer:
     def _call_qwen_api(self, system_prompt: str, user_prompt: str) -> Dict[str, Any]:
         """调用Qwen API"""
         try:
+            logger.info(f"🔌 开始调用关键词优化API, model={self.model}")
             response = self.client.chat.completions.create(
                 model=self.model,
                 messages=[
@@ -199,7 +202,9 @@ class KeywordOptimizer:
                     {"role": "user", "content": user_prompt}
                 ],
                 temperature=0.7,
+                timeout=15,
             )
+            logger.info("🔌 关键词优化API调用完成")
 
             if response.choices:
                 content = response.choices[0].message.content
@@ -207,6 +212,7 @@ class KeywordOptimizer:
             else:
                 return {"success": False, "error": "API返回格式异常"}
         except Exception as e:
+            logger.warning(f"🔌 关键词优化API调用异常: {str(e)}")
             return {"success": False, "error": f"API调用异常: {str(e)}"}
     
     def _extract_keywords_from_text(self, text: str) -> List[str]:

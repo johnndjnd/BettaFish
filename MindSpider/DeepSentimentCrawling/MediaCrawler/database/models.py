@@ -432,3 +432,62 @@ class ZhihuCreator(Base):
     get_voteup_count = Column(Integer, default=0)
     add_ts = Column(BigInteger)
     last_modify_ts = Column(BigInteger)
+
+class GubaNote(Base):
+    __tablename__ = 'guba_note'
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    note_id = Column(String(64), nullable=False, index=True, unique=True)
+    title = Column(Text, nullable=True)
+    content = Column(Text, nullable=True)
+    publish_time = Column(String(64), nullable=True)
+    read_count = Column(String(64), nullable=True)
+    comment_count = Column(String(64), nullable=True)
+    author_id = Column(String(64), nullable=True)
+    author_name = Column(String(255), nullable=True)
+    stock_code = Column(String(64), nullable=True)
+    url = Column(Text, nullable=True)
+    create_time = Column(BigInteger, nullable=True)
+    last_modify_time = Column(BigInteger, nullable=True)
+    source_keyword = Column(Text, default='')
+
+class GubaComment(Base):
+    __tablename__ = 'guba_comment'
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    comment_id = Column(String(64), nullable=False, index=True, unique=True)
+    note_id = Column(String(64), nullable=False, index=True)
+    content = Column(Text, nullable=True)
+    publish_time = Column(String(64), nullable=True)
+    author_id = Column(String(64), nullable=True)
+    author_name = Column(String(255), nullable=True)
+    like_count = Column(String(64), nullable=True)
+    create_time = Column(BigInteger, nullable=True)
+
+class XueqiuNote(Base):
+    __tablename__ = 'xueqiu_note'
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    note_id = Column(String(64), nullable=False, index=True, unique=True)
+    title = Column(Text, nullable=True)
+    content = Column(Text, nullable=True)
+    publish_time = Column(String(64), nullable=True)
+    author_id = Column(String(64), nullable=True)
+    author_name = Column(String(255), nullable=True)
+    like_count = Column(String(64), nullable=True)
+    reply_count = Column(String(64), nullable=True)
+    share_count = Column(String(64), nullable=True)
+    symbol = Column(String(64), nullable=True)
+    url = Column(Text, nullable=True)
+    create_time = Column(BigInteger, nullable=True)
+    last_modify_time = Column(BigInteger, nullable=True)
+    source_keyword = Column(Text, default='')
+
+class XueqiuComment(Base):
+    __tablename__ = 'xueqiu_comment'
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    comment_id = Column(String(64), nullable=False, index=True, unique=True)
+    note_id = Column(String(64), nullable=False, index=True)
+    content = Column(Text, nullable=True)
+    publish_time = Column(String(64), nullable=True)
+    author_id = Column(String(64), nullable=True)
+    author_name = Column(String(255), nullable=True)
+    like_count = Column(String(64), nullable=True)
+    create_time = Column(BigInteger, nullable=True)

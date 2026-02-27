@@ -33,14 +33,17 @@ output_schema_first_search = {
     "type": "object",
     "properties": {
         "search_query": {"type": "string"},
-        "search_tool": {"type": "string"},
+        "search_tool": {"type": "string", "description": "选择的搜索工具名称，必须是指定的8个工具之一: search_hot_content, analyze_stock_sentiment, get_stock_market_data, search_topic_globally, search_topic_by_date, get_comments_for_topic, search_topic_on_platform, analyze_sentiment"},
         "reasoning": {"type": "string"},
-        "start_date": {"type": "string", "description": "开始日期，格式YYYY-MM-DD，search_topic_by_date和search_topic_on_platform工具可能需要"},
-        "end_date": {"type": "string", "description": "结束日期，格式YYYY-MM-DD，search_topic_by_date和search_topic_on_platform工具可能需要"},
-        "platform": {"type": "string", "description": "平台名称，search_topic_on_platform工具必需，可选值：bilibili, weibo, douyin, kuaishou, xhs, zhihu, tieba"},
+        "start_date": {"type": "string", "description": "开始日期，格式YYYY-MM-DD，search_topic_by_date, search_topic_on_platform, get_stock_market_data(history)工具可能需要"},
+        "end_date": {"type": "string", "description": "结束日期，格式YYYY-MM-DD，search_topic_by_date, search_topic_on_platform, get_stock_market_data(history)工具可能需要"},
+        "platform": {"type": "string", "description": "平台名称，search_topic_on_platform工具必需，可选值：bilibili, weibo, douyin, kuaishou, xhs, zhihu, tieba, guba, xueqiu"},
         "time_period": {"type": "string", "description": "时间周期，search_hot_content工具可选，可选值：24h, week, year"},
         "enable_sentiment": {"type": "boolean", "description": "是否启用自动情感分析，默认为true，适用于除analyze_sentiment外的所有搜索工具"},
-        "texts": {"type": "array", "items": {"type": "string"}, "description": "文本列表，仅用于analyze_sentiment工具"}
+        "limit": {"type": "integer", "description": "数量限制，适用于所有搜索工具，如果不指定则使用系统默认值"},
+        "limit_per_table": {"type": "integer", "description": "每个表的数量限制，search_topic_globally和search_topic_by_date工具可选"},
+        "texts": {"type": "array", "items": {"type": "string"}, "description": "文本列表，仅用于analyze_sentiment工具"},
+        "data_type": {"type": "string", "description": "数据类型，get_stock_market_data工具可选，可选值: spot, history"}
     },
     "required": ["search_query", "search_tool", "reasoning"]
 }
@@ -82,14 +85,17 @@ output_schema_reflection = {
     "type": "object",
     "properties": {
         "search_query": {"type": "string"},
-        "search_tool": {"type": "string"},
+        "search_tool": {"type": "string", "description": "选择的搜索工具名称，必须是指定的8个工具之一: search_hot_content, analyze_stock_sentiment, get_stock_market_data, search_topic_globally, search_topic_by_date, get_comments_for_topic, search_topic_on_platform, analyze_sentiment"},
         "reasoning": {"type": "string"},
-        "start_date": {"type": "string", "description": "开始日期，格式YYYY-MM-DD，search_topic_by_date和search_topic_on_platform工具可能需要"},
-        "end_date": {"type": "string", "description": "结束日期，格式YYYY-MM-DD，search_topic_by_date和search_topic_on_platform工具可能需要"},
-        "platform": {"type": "string", "description": "平台名称，search_topic_on_platform工具必需，可选值：bilibili, weibo, douyin, kuaishou, xhs, zhihu, tieba"},
+        "start_date": {"type": "string", "description": "开始日期，格式YYYY-MM-DD，search_topic_by_date, search_topic_on_platform, get_stock_market_data(history)工具可能需要"},
+        "end_date": {"type": "string", "description": "结束日期，格式YYYY-MM-DD，search_topic_by_date, search_topic_on_platform, get_stock_market_data(history)工具可能需要"},
+        "platform": {"type": "string", "description": "平台名称，search_topic_on_platform工具必需，可选值：bilibili, weibo, douyin, kuaishou, xhs, zhihu, tieba, guba, xueqiu"},
         "time_period": {"type": "string", "description": "时间周期，search_hot_content工具可选，可选值：24h, week, year"},
         "enable_sentiment": {"type": "boolean", "description": "是否启用自动情感分析，默认为true，适用于除analyze_sentiment外的所有搜索工具"},
-        "texts": {"type": "array", "items": {"type": "string"}, "description": "文本列表，仅用于analyze_sentiment工具"}
+        "limit": {"type": "integer", "description": "数量限制，适用于所有搜索工具，如果不指定则使用系统默认值"},
+        "limit_per_table": {"type": "integer", "description": "每个表的数量限制，search_topic_globally和search_topic_by_date工具可选"},
+        "texts": {"type": "array", "items": {"type": "string"}, "description": "文本列表，仅用于analyze_sentiment工具"},
+        "data_type": {"type": "string", "description": "数据类型，get_stock_market_data工具可选，可选值: spot, history"}
     },
     "required": ["search_query", "search_tool", "reasoning"]
 }
@@ -174,36 +180,46 @@ SYSTEM_PROMPT_FIRST_SEARCH = f"""
 {json.dumps(input_schema_first_search, indent=2, ensure_ascii=False)}
 </INPUT JSON SCHEMA>
 
-你可以使用以下6种专业的本地舆情数据库查询工具来挖掘真实的民意和公众观点：
+你可以使用以下8种专业的本地舆情数据库查询工具来挖掘真实的民意和公众观点：
 
 1. **search_hot_content** - 查找热点内容工具
    - 适用于：挖掘当前最受关注的舆情事件和话题
    - 特点：基于真实的点赞、评论、分享数据发现热门话题，自动进行情感分析
    - 参数：time_period ('24h', 'week', 'year')，limit（数量限制），enable_sentiment（是否启用情感分析，默认True）
 
-2. **search_topic_globally** - 全局话题搜索工具
+2. **analyze_stock_sentiment** - 股票舆情量化分析
+   - 适用于：分析特定股票的市场情绪和走势预测
+   - 特点：自动融合实时行情、财务摘要、新闻和多平台舆情数据，提供看涨/看跌量化指标
+   - 参数：stock_name_or_code（必需，如"茅台"或"600519"）
+   
+3. **get_stock_market_data** - 获取股票市场数据
+   - 适用于：获取A股市场的详细交易数据和市场背景
+   - 特点：提供实时/历史数据、技术指标(MACD/RSI)、资金流向、大盘情绪和所属板块信息
+   - 参数：symbol（股票代码或名称），data_type（默认为'spot'，设为'history'可查历史），start_date, end_date（历史数据必须，格式YYYYMMDD或YYYY-MM-DD）
+   
+4. **search_topic_globally** - 全局话题搜索工具
    - 适用于：全面了解公众对特定话题的讨论和观点
-   - 特点：覆盖B站、微博、抖音、快手、小红书、知乎、贴吧等主流平台的真实用户声音，自动进行情感分析
+   - 特点：覆盖B站、微博、抖音、快手、小红书、知乎、贴吧、股吧、雪球等主流平台的真实用户声音，自动进行情感分析
    - 参数：limit_per_table（每个表的结果数量限制），enable_sentiment（是否启用情感分析，默认True）
 
-3. **search_topic_by_date** - 按日期搜索话题工具
+5. **search_topic_by_date** - 按日期搜索话题工具
    - 适用于：追踪舆情事件的时间线发展和公众情绪变化
    - 特点：精确的时间范围控制，适合分析舆情演变过程，自动进行情感分析
    - 特殊要求：需要提供start_date和end_date参数，格式为'YYYY-MM-DD'
    - 参数：limit_per_table（每个表的结果数量限制），enable_sentiment（是否启用情感分析，默认True）
 
-4. **get_comments_for_topic** - 获取话题评论工具
+6. **get_comments_for_topic** - 获取话题评论工具
    - 适用于：深度挖掘网民的真实态度、情感和观点
    - 特点：直接获取用户评论，了解民意走向和情感倾向，自动进行情感分析
    - 参数：limit（评论总数量限制），enable_sentiment（是否启用情感分析，默认True）
 
-5. **search_topic_on_platform** - 平台定向搜索工具
+7. **search_topic_on_platform** - 平台定向搜索工具
    - 适用于：分析特定社交平台用户群体的观点特征
    - 特点：针对不同平台用户群体的观点差异进行精准分析，自动进行情感分析
    - 特殊要求：需要提供platform参数，可选start_date和end_date
-   - 参数：platform（必须），start_date, end_date（可选），limit（数量限制），enable_sentiment（是否启用情感分析，默认True）
+   - 参数：platform（必须，bilibili, weibo, douyin, kuaishou, xhs, zhihu, tieba, guba, xueqiu之一），start_date, end_date（可选），limit（数量限制），enable_sentiment（是否启用情感分析，默认True）
 
-6. **analyze_sentiment** - 多语言情感分析工具
+8. **analyze_sentiment** - 多语言情感分析工具
    - 适用于：对文本内容进行专门的情感倾向分析
    - 特点：支持中文、英文、西班牙文、阿拉伯文、日文、韩文等22种语言的情感分析，输出5级情感等级（非常负面、负面、中性、正面、非常正面）
    - 参数：texts（文本或文本列表），query也可用作单个文本输入

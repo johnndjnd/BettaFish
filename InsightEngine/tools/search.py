@@ -32,6 +32,8 @@ from dataclasses import dataclass, field
 from ..utils.db import fetch_all
 from datetime import datetime, timedelta, date
 from InsightEngine.utils.config import settings
+from .financial_sentiment import financial_sentiment_analyzer
+from InsightEngine.utils.stock_mapper import stock_mapper
 
 # --- 1. 数据结构定义 ---
 
@@ -48,6 +50,7 @@ class QueryResult:
     source_keyword: Optional[str] = None
     hotness_score: float = 0.0
     source_table: str = ""
+    financial_sentiment: Optional[Dict[str, Any]] = None # New field for financial sentiment
 
 @dataclass
 class DBResponse:
@@ -118,7 +121,15 @@ class MediaCrawlerDB:
     def _extract_engagement(self, row: Dict[str, Any]) -> Dict[str, int]:
         """从数据行中提取并统一互动指标"""
         engagement = {}
-        mapping = { 'likes': ['liked_count', 'like_count', 'voteup_count', 'comment_like_count'], 'comments': ['video_comment', 'comments_count', 'comment_count', 'total_replay_num', 'sub_comment_count'], 'shares': ['video_share_count', 'shared_count', 'share_count', 'total_forwards'], 'views': ['video_play_count', 'viewd_count'], 'favorites': ['video_favorite_count', 'collected_count'], 'coins': ['video_coin_count'], 'danmaku': ['video_danmaku'], }
+        mapping = { 
+            'likes': ['liked_count', 'like_count', 'voteup_count', 'comment_like_count', 'favorite_count'], 
+            'comments': ['video_comment', 'comments_count', 'comment_count', 'total_replay_num', 'sub_comment_count', 'reply_count'], 
+            'shares': ['video_share_count', 'shared_count', 'share_count', 'total_forwards'], 
+            'views': ['video_play_count', 'viewd_count', 'read_count', 'play_count'], 
+            'favorites': ['video_favorite_count', 'collected_count'], 
+            'coins': ['video_coin_count'], 
+            'danmaku': ['video_danmaku'], 
+        }
         for key, potential_cols in mapping.items():
             for col in potential_cols:
                 if col in row and row[col] is not None:
@@ -156,6 +167,8 @@ class MediaCrawlerDB:
             'xhs_note':       f"(COALESCE(CAST(liked_count AS UNSIGNED), 0) * {self.W_LIKE} + COALESCE(CAST(comment_count AS UNSIGNED), 0) * {self.W_COMMENT} + COALESCE(CAST(share_count AS UNSIGNED), 0) * {self.W_SHARE} + COALESCE(CAST(collected_count AS UNSIGNED), 0) * {self.W_SHARE})",
             'kuaishou_video': f"(COALESCE(CAST(liked_count AS UNSIGNED), 0) * {self.W_LIKE} + COALESCE(CAST(viewd_count AS DECIMAL(20,2)), 0) * {self.W_VIEW})",
             'zhihu_content':  f"(COALESCE(CAST(voteup_count AS UNSIGNED), 0) * {self.W_LIKE} + COALESCE(CAST(comment_count AS UNSIGNED), 0) * {self.W_COMMENT})",
+            'guba_note':      f"(COALESCE(CAST(read_count AS UNSIGNED), 0) * {self.W_VIEW} + COALESCE(CAST(comment_count AS UNSIGNED), 0) * {self.W_COMMENT})",
+            'xueqiu_note':    f"(COALESCE(CAST(like_count AS UNSIGNED), 0) * {self.W_LIKE} + COALESCE(CAST(reply_count AS UNSIGNED), 0) * {self.W_COMMENT} + COALESCE(CAST(share_count AS UNSIGNED), 0) * {self.W_SHARE})",
         }
 
         all_queries, params = [], []
@@ -164,9 +177,10 @@ class MediaCrawlerDB:
             if table == 'weibo_note': time_filter_sql, time_filter_param = "`create_date_time` >= %s", start_time.strftime('%Y-%m-%d %H:%M:%S')
             elif table in ['kuaishou_video', 'xhs_note', 'douyin_aweme']: time_col = 'time' if table == 'xhs_note' else 'create_time'; time_filter_sql, time_filter_param = f"`{time_col}` >= %s", str(int(start_time.timestamp() * 1000))
             elif table == 'zhihu_content': time_filter_sql, time_filter_param = "CAST(`created_time` AS UNSIGNED) >= %s", str(int(start_time.timestamp()))
+            elif table in ['guba_note', 'xueqiu_note']: time_filter_sql, time_filter_param = "`create_time` >= %s", str(int(start_time.timestamp() * 1000)) # create_time is crawler time (ms)
             else: time_filter_sql, time_filter_param = "`create_time` >= %s", str(int(start_time.timestamp()))
 
-            content_type = 'note' if table in ['weibo_note', 'xhs_note'] else 'content' if table == 'zhihu_content' else 'video'
+            content_type = 'note' if table in ['weibo_note', 'xhs_note', 'guba_note', 'xueqiu_note'] else 'content' if table == 'zhihu_content' else 'video'
             query_template = "SELECT '{platform}' as p, '{type}' as t, {title} as title, {author} as author, {url} as url, {ts} as ts, {formula} as hotness_score, source_keyword, '{tbl}' as tbl FROM `{tbl}` WHERE {time_filter}"
             
             field_subs = {'platform': table.split('_')[0], 'type': content_type, 'title': 'title', 'author': 'nickname', 'url': 'video_url', 'ts': 'create_time', 'formula': formula, 'tbl': table, 'time_filter': time_filter_sql}
@@ -174,6 +188,8 @@ class MediaCrawlerDB:
             elif table == 'xhs_note': field_subs.update({'ts': 'time', 'url': 'note_url'})
             elif table == 'zhihu_content': field_subs.update({'author': 'user_nickname', 'url': 'content_url', 'ts': 'created_time'})
             elif table == 'douyin_aweme': field_subs.update({'url': 'aweme_url'})
+            elif table == 'guba_note': field_subs.update({'author': 'author_name', 'url': 'url', 'ts': 'create_time'})
+            elif table == 'xueqiu_note': field_subs.update({'author': 'author_name', 'url': 'url', 'ts': 'create_time'})
 
             all_queries.append(query_template.format(**field_subs))
             params.append(time_filter_param)
@@ -181,7 +197,7 @@ class MediaCrawlerDB:
         final_query = f"({' ) UNION ALL ( '.join(all_queries)}) ORDER BY hotness_score DESC LIMIT %s"
         raw_results = self._execute_query(final_query, tuple(params) + (limit,))
 
-        formatted_results = [QueryResult(platform=r['p'], content_type=r['t'], title_or_content=r['title'], author_nickname=r.get('author'), url=r['url'], publish_time=self._to_datetime(r['ts']), engagement=self._extract_engagement(r), hotness_score=r.get('hotness_score', 0.0), source_keyword=r.get('source_keyword'), source_table=r['tbl']) for r in raw_results]
+        formatted_results = [QueryResult(platform=r['p'], content_type=r['t'], title_or_content=r['title'], author_nickname=r.get('author'), url=r['url'], publish_time=self._to_datetime(r['ts']), engagement=self._extract_engagement(r), hotness_score=r.get('hotness_score', 0.0), source_keyword=r.get('source_keyword'), source_table=r['tbl'], financial_sentiment=financial_sentiment_analyzer.analyze_sentiment(r['title'] + " " + (r.get('content') or "")).__dict__ if r['tbl'] in ['guba_note', 'xueqiu_note'] else None) for r in raw_results]
         return DBResponse("search_hot_content", params_for_log, results=formatted_results, results_count=len(formatted_results))    
 
     def _wrap_query_field_with_dialect(self, field: str) -> str:
@@ -204,16 +220,49 @@ class MediaCrawlerDB:
         params_for_log = {'topic': topic, 'limit_per_table': limit_per_table}
         logger.info(f"--- TOOL: 全局话题搜索 (params: {params_for_log}) ---")
         
-        search_term, all_results = f"%{topic}%", []
-        search_configs = { 'bilibili_video': {'fields': ['title', 'desc', 'source_keyword'], 'type': 'video'}, 'bilibili_video_comment': {'fields': ['content'], 'type': 'comment'}, 'douyin_aweme': {'fields': ['title', 'desc', 'source_keyword'], 'type': 'video'}, 'douyin_aweme_comment': {'fields': ['content'], 'type': 'comment'}, 'kuaishou_video': {'fields': ['title', 'desc', 'source_keyword'], 'type': 'video'}, 'kuaishou_video_comment': {'fields': ['content'], 'type': 'comment'}, 'weibo_note': {'fields': ['content', 'source_keyword'], 'type': 'note'}, 'weibo_note_comment': {'fields': ['content'], 'type': 'comment'}, 'xhs_note': {'fields': ['title', 'desc', 'tag_list', 'source_keyword'], 'type': 'note'}, 'xhs_note_comment': {'fields': ['content'], 'type': 'comment'}, 'zhihu_content': {'fields': ['title', 'desc', 'content_text', 'source_keyword'], 'type': 'content'}, 'zhihu_comment': {'fields': ['content'], 'type': 'comment'}, 'tieba_note': {'fields': ['title', 'desc', 'source_keyword'], 'type': 'note'}, 'tieba_comment': {'fields': ['content'], 'type': 'comment'}, 'daily_news': {'fields': ['title'], 'type': 'news'}, }
+        # Stock Code Mapping Logic
+        stock_info = stock_mapper.get_info_by_name(topic) or stock_mapper.get_info_by_code(topic) or stock_mapper.get_info_by_symbol(topic)
+        mapped_topics = [topic]
+        if stock_info:
+            logger.info(f"Identified potential stock query: {topic} -> {stock_info}")
+            if stock_info['code'] not in mapped_topics: mapped_topics.append(stock_info['code'])
+            if stock_info['name'] not in mapped_topics: mapped_topics.append(stock_info['name'])
+            
+        all_results = []
+        search_configs = { 
+            'bilibili_video': {'fields': ['title', 'desc', 'source_keyword'], 'type': 'video'}, 
+            'bilibili_video_comment': {'fields': ['content'], 'type': 'comment'}, 
+            'douyin_aweme': {'fields': ['title', 'desc', 'source_keyword'], 'type': 'video'}, 
+            'douyin_aweme_comment': {'fields': ['content'], 'type': 'comment'}, 
+            'kuaishou_video': {'fields': ['title', 'desc', 'source_keyword'], 'type': 'video'}, 
+            'kuaishou_video_comment': {'fields': ['content'], 'type': 'comment'}, 
+            'weibo_note': {'fields': ['content', 'source_keyword'], 'type': 'note'}, 
+            'weibo_note_comment': {'fields': ['content'], 'type': 'comment'}, 
+            'xhs_note': {'fields': ['title', 'desc', 'tag_list', 'source_keyword'], 'type': 'note'}, 
+            'xhs_note_comment': {'fields': ['content'], 'type': 'comment'}, 
+            'zhihu_content': {'fields': ['title', 'desc', 'content_text', 'source_keyword'], 'type': 'content'}, 
+            'zhihu_comment': {'fields': ['content'], 'type': 'comment'}, 
+            'tieba_note': {'fields': ['title', 'desc', 'source_keyword'], 'type': 'note'}, 
+            'tieba_comment': {'fields': ['content'], 'type': 'comment'}, 
+            'guba_note': {'fields': ['title', 'content', 'source_keyword'], 'type': 'note'},
+            'guba_comment': {'fields': ['content'], 'type': 'comment'},
+            'xueqiu_note': {'fields': ['title', 'content', 'source_keyword'], 'type': 'note'},
+            'xueqiu_comment': {'fields': ['content'], 'type': 'comment'},
+            'daily_news': {'fields': ['title'], 'type': 'news'}, 
+        }
         
         for table, config in search_configs.items():
             param_dict = {}
             where_clauses = []
-            for idx, field in enumerate(config['fields']):
-                pname = f"term_{idx}"
-                where_clauses.append(f'{self._wrap_query_field_with_dialect(field)} LIKE :{pname}')
-                param_dict[pname] = search_term
+            
+            # Support multiple search terms (original topic + stock code)
+            for topic_term in mapped_topics:
+                search_term = f"%{topic_term}%"
+                for idx, field in enumerate(config['fields']):
+                    pname = f"term_{idx}_{topic_term.replace('%','')}"
+                    where_clauses.append(f'{self._wrap_query_field_with_dialect(field)} LIKE :{pname}')
+                    param_dict[pname] = search_term
+                    
             param_dict['limit'] = limit_per_table
             where_clause = " OR ".join(where_clauses)
             query = f'SELECT * FROM {self._wrap_query_field_with_dialect(table)} WHERE {where_clause} ORDER BY id DESC LIMIT :limit'
@@ -221,17 +270,121 @@ class MediaCrawlerDB:
             for row in raw_results:
                 content = (row.get('title') or row.get('content') or row.get('desc') or row.get('content_text', ''))
                 time_key = row.get('create_time') or row.get('time') or row.get('created_time') or row.get('publish_time') or row.get('crawl_date')
+                
+                # Apply financial sentiment analysis for financial tables
+                financial_sentiment = None
+                if table in ['guba_note', 'xueqiu_note', 'tieba_note']:
+                    financial_sentiment = financial_sentiment_analyzer.analyze_sentiment(content).__dict__ if content else None
+
                 all_results.append(QueryResult(
                     platform=table.split('_')[0], content_type=config['type'],
                     title_or_content=content if content else '',
-                    author_nickname=row.get('nickname') or row.get('user_nickname') or row.get('user_name'),
+                    author_nickname=row.get('nickname') or row.get('user_nickname') or row.get('user_name') or row.get('author_name'),
                     url=row.get('video_url') or row.get('note_url') or row.get('content_url') or row.get('url') or row.get('aweme_url'),
                     publish_time=self._to_datetime(time_key),
                     engagement=self._extract_engagement(row),
                     source_keyword=row.get('source_keyword'),
-                    source_table=table
+                    source_table=table,
+                    financial_sentiment=financial_sentiment 
                 ))
         return DBResponse("search_topic_globally", params_for_log, results=all_results, results_count=len(all_results))
+
+    def analyze_stock_sentiment(self, stock_name_or_code: str) -> DBResponse:
+        """
+        【工具】股票舆情量化分析: 专门针对股票进行多平台舆情抓取与量化情感打分。
+        
+        Args:
+            stock_name_or_code (str): 股票名称或代码（如 "贵州茅台", "600519"）
+            
+        Returns:
+            DBResponse: 包含量化分析结果（看涨/看跌指数）和精选评论。
+        """
+        params_for_log = {'stock': stock_name_or_code}
+        logger.info(f"--- TOOL: 股票舆情量化分析 (params: {params_for_log}) ---")
+        
+        # 1. Map stock
+        info = stock_mapper.get_info_by_name(stock_name_or_code) or \
+               stock_mapper.get_info_by_code(stock_name_or_code) or \
+               stock_mapper.get_info_by_symbol(stock_name_or_code)
+               
+        if not info:
+            # Fuzzy search if exact match fails
+            fuzzy = stock_mapper.fuzzy_search(stock_name_or_code)
+            if fuzzy:
+                info = fuzzy[0]
+                logger.info(f"Fuzzy matched {stock_name_or_code} to {info['name']}")
+        
+        queries = [stock_name_or_code]
+        if info:
+            queries = [info['name'], info['code']]
+            
+        # 2. Search on key financial platforms (Guba, Xueqiu) + General (Weibo, Zhihu)
+        # Re-use search_topic_globally logic but focused
+        all_content = []
+        platforms = ['guba', 'xueqiu', 'weibo', 'zhihu']
+        
+        for q in queries:
+            for platform in platforms:
+                res = self.search_topic_on_platform(platform, q, limit=50) # Get recent 50 per platform
+                if res.results:
+                    all_content.extend(res.results)
+                    
+        # 3. Aggregate Sentiment
+        if not all_content:
+             return DBResponse("analyze_stock_sentiment", params_for_log, results=[], error_message="未找到相关舆情数据")
+             
+        total_score = 0.0
+        bullish_count = 0
+        bearish_count = 0
+        valid_items = 0
+        
+        scored_results = []
+        
+        for item in all_content:
+            text = item.title_or_content
+            sentiment = financial_sentiment_analyzer.analyze_sentiment(text)
+            
+            # Filter weak signals
+            if abs(sentiment.score) > 0.1:
+                total_score += sentiment.score
+                if sentiment.score > 0.2: bullish_count += 1
+                if sentiment.score < -0.2: bearish_count += 1
+                valid_items += 1
+                
+                # Update item with sentiment
+                item.financial_sentiment = sentiment.__dict__
+                scored_results.append(item)
+        
+        avg_score = total_score / valid_items if valid_items > 0 else 0
+        
+        market_mood = "观望/中性"
+        if avg_score > 0.3: market_mood = "强烈看涨"
+        elif avg_score > 0.1: market_mood = "谨慎看涨"
+        elif avg_score < -0.3: market_mood = "恐慌/强烈看跌"
+        elif avg_score < -0.1: market_mood = "看跌"
+            
+        summary = {
+            "target": info['name'] if info else stock_name_or_code,
+            "market_mood": market_mood,
+            "sentiment_index": round(avg_score, 2), # -1 to 1
+            "bullish_ratio": round(bullish_count / valid_items, 2) if valid_items else 0,
+            "bearish_ratio": round(bearish_count / valid_items, 2) if valid_items else 0,
+            "total_analyzed": len(all_content),
+            "valid_signals": valid_items
+        }
+        
+        # Return summary as the first result, followed by evidence
+        summary_obj = QueryResult(
+            platform="SYSTEM",
+            content_type="analysis_report",
+            title_or_content=json.dumps(summary, ensure_ascii=False),
+            financial_sentiment=summary
+        )
+        
+        # Sort evidence by sentiment intensity (absolute score)
+        scored_results.sort(key=lambda x: abs(x.financial_sentiment['score']), reverse=True)
+        
+        return DBResponse("analyze_stock_sentiment", params_for_log, results=[summary_obj] + scored_results[:20], results_count=len(scored_results)+1)
 
     def search_topic_by_date(self, topic: str, start_date: str, end_date: str, limit_per_table: int = 100) -> DBResponse:
         """
@@ -260,6 +413,8 @@ class MediaCrawlerDB:
             'kuaishou_video': {'fields': ['title', 'desc', 'source_keyword'], 'type': 'video', 'time_col': 'create_time', 'time_type': 'ms'}, 'weibo_note': {'fields': ['content', 'source_keyword'], 'type': 'note', 'time_col': 'create_date_time', 'time_type': 'str'},
             'xhs_note': {'fields': ['title', 'desc', 'tag_list', 'source_keyword'], 'type': 'note', 'time_col': 'time', 'time_type': 'ms'}, 'zhihu_content': {'fields': ['title', 'desc', 'content_text', 'source_keyword'], 'type': 'content', 'time_col': 'created_time', 'time_type': 'sec_str'},
             'tieba_note': {'fields': ['title', 'desc', 'source_keyword'], 'type': 'note', 'time_col': 'publish_time', 'time_type': 'str'}, 'daily_news': {'fields': ['title'], 'type': 'news', 'time_col': 'crawl_date', 'time_type': 'date_str'},
+            'guba_note': {'fields': ['title', 'content', 'source_keyword'], 'type': 'note', 'time_col': 'create_time', 'time_type': 'ms'},
+            'xueqiu_note': {'fields': ['title', 'content', 'source_keyword'], 'type': 'note', 'time_col': 'create_time', 'time_type': 'ms'},
         }
 
         for table, config in search_configs.items():
@@ -327,7 +482,7 @@ class MediaCrawlerDB:
 
     def search_topic_on_platform(
         self,
-        platform: Literal['bilibili', 'weibo', 'douyin', 'kuaishou', 'xhs', 'zhihu', 'tieba'],
+        platform: Literal['bilibili', 'weibo', 'douyin', 'kuaishou', 'xhs', 'zhihu', 'tieba', 'guba', 'xueqiu'],
         topic: str,
         start_date: Optional[str] = None,
         end_date: Optional[str] = None,
@@ -337,7 +492,7 @@ class MediaCrawlerDB:
         【工具】平台定向搜索: (新增) 在指定的单个社交媒体平台上搜索特定话题。
 
         Args:
-            platform (Literal['bilibili', ...]): 要搜索的平台，必须是七个支持的平台之一。
+            platform (Literal['bilibili', ...]): 要搜索的平台，必须是九个支持的平台之一。
             topic (str): 要搜索的话题关键词。
             start_date (Optional[str]): 开始日期，格式 'YYYY-MM-DD'。默认为None。
             end_date (Optional[str]): 结束日期，格式 'YYYY-MM-DD'。默认为None。
@@ -349,7 +504,17 @@ class MediaCrawlerDB:
         params_for_log = {'platform': platform, 'topic': topic, 'start_date': start_date, 'end_date': end_date, 'limit': limit}
         logger.info(f"--- TOOL: 平台定向搜索 (params: {params_for_log}) ---")
 
-        all_configs = { 'bilibili': [{'table': 'bilibili_video', 'fields': ['title', 'desc', 'source_keyword'], 'type': 'video', 'time_col': 'create_time', 'time_type': 'sec'}, {'table': 'bilibili_video_comment', 'fields': ['content'], 'type': 'comment'}], 'douyin': [{'table': 'douyin_aweme', 'fields': ['title', 'desc', 'source_keyword'], 'type': 'video', 'time_col': 'create_time', 'time_type': 'ms'}, {'table': 'douyin_aweme_comment', 'fields': ['content'], 'type': 'comment'}], 'kuaishou': [{'table': 'kuaishou_video', 'fields': ['title', 'desc', 'source_keyword'], 'type': 'video', 'time_col': 'create_time', 'time_type': 'ms'}, {'table': 'kuaishou_video_comment', 'fields': ['content'], 'type': 'comment'}], 'weibo': [{'table': 'weibo_note', 'fields': ['content', 'source_keyword'], 'type': 'note', 'time_col': 'create_date_time', 'time_type': 'str'}, {'table': 'weibo_note_comment', 'fields': ['content'], 'type': 'comment'}], 'xhs': [{'table': 'xhs_note', 'fields': ['title', 'desc', 'tag_list', 'source_keyword'], 'type': 'note', 'time_col': 'time', 'time_type': 'ms'}, {'table': 'xhs_note_comment', 'fields': ['content'], 'type': 'comment'}], 'zhihu': [{'table': 'zhihu_content', 'fields': ['title', 'desc', 'content_text', 'source_keyword'], 'type': 'content', 'time_col': 'created_time', 'time_type': 'sec_str'}, {'table': 'zhihu_comment', 'fields': ['content'], 'type': 'comment'}], 'tieba': [{'table': 'tieba_note', 'fields': ['title', 'desc', 'source_keyword'], 'type': 'note', 'time_col': 'publish_time', 'time_type': 'str'}, {'table': 'tieba_comment', 'fields': ['content'], 'type': 'comment'}] }
+        all_configs = { 
+            'bilibili': [{'table': 'bilibili_video', 'fields': ['title', 'desc', 'source_keyword'], 'type': 'video', 'time_col': 'create_time', 'time_type': 'sec'}, {'table': 'bilibili_video_comment', 'fields': ['content'], 'type': 'comment'}], 
+            'douyin': [{'table': 'douyin_aweme', 'fields': ['title', 'desc', 'source_keyword'], 'type': 'video', 'time_col': 'create_time', 'time_type': 'ms'}, {'table': 'douyin_aweme_comment', 'fields': ['content'], 'type': 'comment'}], 
+            'kuaishou': [{'table': 'kuaishou_video', 'fields': ['title', 'desc', 'source_keyword'], 'type': 'video', 'time_col': 'create_time', 'time_type': 'ms'}, {'table': 'kuaishou_video_comment', 'fields': ['content'], 'type': 'comment'}], 
+            'weibo': [{'table': 'weibo_note', 'fields': ['content', 'source_keyword'], 'type': 'note', 'time_col': 'create_date_time', 'time_type': 'str'}, {'table': 'weibo_note_comment', 'fields': ['content'], 'type': 'comment'}], 
+            'xhs': [{'table': 'xhs_note', 'fields': ['title', 'desc', 'tag_list', 'source_keyword'], 'type': 'note', 'time_col': 'time', 'time_type': 'ms'}, {'table': 'xhs_note_comment', 'fields': ['content'], 'type': 'comment'}], 
+            'zhihu': [{'table': 'zhihu_content', 'fields': ['title', 'desc', 'content_text', 'source_keyword'], 'type': 'content', 'time_col': 'created_time', 'time_type': 'sec_str'}, {'table': 'zhihu_comment', 'fields': ['content'], 'type': 'comment'}], 
+            'tieba': [{'table': 'tieba_note', 'fields': ['title', 'desc', 'source_keyword'], 'type': 'note', 'time_col': 'publish_time', 'time_type': 'str'}, {'table': 'tieba_comment', 'fields': ['content'], 'type': 'comment'}],
+            'guba': [{'table': 'guba_note', 'fields': ['title', 'content', 'source_keyword'], 'type': 'note', 'time_col': 'create_time', 'time_type': 'ms'}, {'table': 'guba_comment', 'fields': ['content'], 'type': 'comment'}],
+            'xueqiu': [{'table': 'xueqiu_note', 'fields': ['title', 'content', 'source_keyword'], 'type': 'note', 'time_col': 'create_time', 'time_type': 'ms'}, {'table': 'xueqiu_comment', 'fields': ['content'], 'type': 'comment'}]
+        }
         
         if platform not in all_configs:
             return DBResponse("search_topic_on_platform", params_for_log, error_message=f"不支持的平台: {platform}")

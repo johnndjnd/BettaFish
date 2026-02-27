@@ -30,7 +30,7 @@ class PlatformCrawler:
     def __init__(self):
         """初始化平台爬虫管理器"""
         self.mediacrawler_path = Path(__file__).parent / "MediaCrawler"
-        self.supported_platforms = ['xhs', 'dy', 'ks', 'bili', 'wb', 'tieba', 'zhihu']
+        self.supported_platforms = ['xhs', 'dy', 'ks', 'bili', 'wb', 'tieba', 'zhihu', 'guba', 'xueqiu']
         self.crawl_stats = {}
         
         # 确保MediaCrawler目录存在
@@ -130,12 +130,37 @@ postgresql_db_config = {{
             
             db_type = "PostgreSQL" if is_postgresql else "MySQL"
             logger.info(f"已配置MediaCrawler使用MindSpider {db_type}数据库")
+            
+            # 初始化数据库表结构
+            crawler_db_type = "postgresql" if is_postgresql else "mysql"
+            self._initialize_database_schema(crawler_db_type)
+            
             return True
             
         except Exception as e:
             logger.exception(f"配置MediaCrawler数据库失败: {e}")
             return False
-    
+
+    def _initialize_database_schema(self, db_type: str):
+        """初始化MediaCrawler数据库表结构"""
+        try:
+            cmd = [
+                sys.executable, "main.py",
+                "--init_db", db_type
+            ]
+            logger.info(f"初始化数据库表结构: {' '.join(cmd)}")
+            subprocess.run(
+                cmd,
+                cwd=self.mediacrawler_path,
+                timeout=300,  # 5分钟超时
+                check=True
+            )
+            logger.info("数据库表结构初始化成功")
+        except subprocess.CalledProcessError as e:
+            logger.warning(f"数据库表结构初始化失败 (非致命错误): {e}")
+        except Exception as e:
+            logger.warning(f"数据库表结构初始化异常: {e}")
+
     def create_base_config(self, platform: str, keywords: List[str], 
                           crawler_type: str = "search", max_notes: int = 50) -> bool:
         """
@@ -255,11 +280,27 @@ postgresql_db_config = {{
             result = subprocess.run(
                 cmd,
                 cwd=self.mediacrawler_path,
-                timeout=3600  # 60分钟超时
+                timeout=3600,  # 60分钟超时
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True
             )
             
+            # 手动输出捕获的日志到控制台(为了让用户看到进度)
+            if result.stdout:
+                print(result.stdout)
+            if result.stderr:
+                print(result.stderr)
+
             end_time = datetime.now()
             duration = (end_time - start_time).total_seconds()
+            
+            # 记录执行日志
+            output_lines = result.stdout.splitlines() if result.stdout else []
+            error_lines = result.stderr.splitlines() if result.stderr else []
+            
+            # 提取统计信息
+            parsed_stats = self._parse_crawl_output(output_lines, error_lines)
             
             # 创建统计信息
             crawl_stats = {
@@ -270,9 +311,9 @@ postgresql_db_config = {{
                 "end_time": end_time.isoformat(),
                 "return_code": result.returncode,
                 "success": result.returncode == 0,
-                "notes_count": 0,
-                "comments_count": 0,
-                "errors_count": 0
+                "notes_count": parsed_stats.get("notes_count", 0),
+                "comments_count": parsed_stats.get("comments_count", 0),
+                "errors_count": parsed_stats.get("errors_count", 0)
             }
             
             # 保存统计信息
@@ -301,15 +342,33 @@ postgresql_db_config = {{
             "login_required": False
         }
         
+        # 合并 stdout 和 stderr 进行解析，因为日志可能输出到 stderr
+        all_lines = output_lines + error_lines
+        
         # 解析输出行
-        for line in output_lines:
-            if "条笔记" in line or "条内容" in line:
+        for line in all_lines:
+            if "条笔记" in line or "条内容" in line or "Found" in line:
                 try:
-                    # 提取数字
                     import re
-                    numbers = re.findall(r'\d+', line)
-                    if numbers:
-                        stats["notes_count"] = int(numbers[0])
+                    # 优先匹配 "Found X items"
+                    found_match = re.search(r"Found\s+(\d+)\s+items", line)
+                    if found_match:
+                         stats["notes_count"] += int(found_match.group(1))
+                         continue
+
+                    # 匹配 "X 条笔记" 或 "X 条内容"
+                    notes_match = re.search(r"(\d+)\s*条[笔记|内容]", line)
+                    if notes_match:
+                        stats["notes_count"] = int(notes_match.group(1))
+                        continue
+
+                    # 回退到旧逻辑 (虽然不严谨)
+                    if "条笔记" in line or "条内容" in line:
+                         numbers = re.findall(r'\d+', line)
+                         if numbers:
+                             # 假设最后一个数字是数量 (往往前面的数字是日期时间)
+                             # 但这也很危险，最好不要依赖
+                             pass 
                 except:
                     pass
             elif "条评论" in line:

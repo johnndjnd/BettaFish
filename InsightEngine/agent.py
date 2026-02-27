@@ -6,7 +6,8 @@ Deep Search Agent主类
 import json
 import os
 import re
-from datetime import datetime
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeoutError
+from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional, Union
 
 import numpy as np
@@ -26,16 +27,19 @@ from .nodes import (
 from .state import State
 from .tools import (
     DBResponse,
+    KeywordOptimizationResponse,
     MediaCrawlerDB,
     keyword_optimizer,
     multilingual_sentiment_analyzer,
 )
+from .tools.akshare_tool import akshare_tool
 from .utils import format_search_results_for_prompt
 from .utils.config import Settings, settings
 
 ENABLE_CLUSTERING: bool = True  # 是否启用聚类采样
 MAX_CLUSTERED_RESULTS: int = 50  # 聚类后最大返回结果数
 RESULTS_PER_CLUSTER: int = 5  # 每个聚类返回的结果数
+KEYWORD_OPTIMIZER_HARD_TIMEOUT_SECONDS: int = 25  # 关键词优化硬超时，防止流程卡死
 
 
 class DeepSearchAgent:
@@ -194,6 +198,7 @@ class DeepSearchAgent:
         Args:
             tool_name: 工具名称，可选值：
                 - "search_hot_content": 查找热点内容
+                - "analyze_stock_sentiment": 股票舆情量化分析
                 - "search_topic_globally": 全局话题搜索
                 - "search_topic_by_date": 按日期搜索话题
                 - "get_comments_for_topic": 获取话题评论
@@ -207,6 +212,87 @@ class DeepSearchAgent:
             DBResponse对象（可能包含情感分析结果）
         """
         logger.info(f"  → 执行数据库查询工具: {tool_name}")
+
+
+        # 对于股票量化分析，自动融合市场数据
+        if tool_name == "analyze_stock_sentiment":
+            # 1. 正常的舆情分析 (Opinion)
+            response = self.search_agency.analyze_stock_sentiment(stock_name_or_code=query)
+            
+            # 2. 尝试获取市场概况（实时价格、财务、新闻）
+            try:
+                # 使用 akshare_tool 获取综合市场数据
+                market_overview = akshare_tool.get_market_overview(query)
+                
+                # 只有成功获取数据且不是错误信息时才添加
+                if isinstance(market_overview, str) and not market_overview.startswith("Error"):
+                     # 由于 QueryResult 类是在 search.py 中定义的，这里我们需要构造类似的对象结构
+                     # 或者直接导入
+                     from .tools.search import QueryResult
+                     
+                     # 构造一条"市场数据"类型的特殊结果
+                     market_result = QueryResult(
+                         platform="AKShare",
+                         content_type="market_data",
+                         title_or_content=market_overview,
+                         author_nickname="System",
+                         publish_time=datetime.now(),
+                         source_table="akshare",
+                         source_keyword=query,
+                         # 可以添加 financial_sentiment 作为占位
+                         financial_sentiment={"market_mood": "Data Only", "score": 0}
+                     )
+                     
+                     # 将其插入到结果列表的最前面（作为最为确凿的事实依据）
+                     if response.results is None: response.results = []
+                     response.results.insert(0, market_result)
+                     response.results_count += 1
+                     logger.info(f"  ✅ 已融合 AKShare 市场数据到舆情报告中")
+                     
+            except Exception as e:
+                logger.warning(f"  ⚠️ 融合市场数据失败，仅返回舆情数据: {e}")
+                
+            return response
+
+        # 股票市场数据工具 (AKShare)
+        if tool_name == "get_stock_market_data":
+            # 默认获取实时行情
+            logger.info(f"  → 查询股票市场数据: {query} ({kwargs.get('data_type', 'spot')})")
+            
+            data_type = kwargs.get("data_type", "spot")
+            
+            if data_type == "history":
+                start_date = kwargs.get("start_date")
+                end_date = kwargs.get("end_date")
+                
+                # 如果未提供日期，默认查询最近365天
+                if not start_date or not end_date:
+                    end_dt = datetime.now()
+                    start_dt = end_dt - timedelta(days=365)
+                    start_date = start_dt.strftime("%Y%m%d")
+                    end_date = end_dt.strftime("%Y%m%d")
+                
+                result = akshare_tool.get_stock_daily_history(symbol=query, start_date=start_date, end_date=end_date)
+            else:
+                # spot or undefined
+                result = akshare_tool.get_stock_spot_info(symbol=query)
+                # If spot, maybe also get news?
+                if isinstance(result, dict) and "code" in result:
+                     try:
+                        news = akshare_tool.get_stock_news(result['code'])
+                        if news:
+                             news_str = "\n".join([f"- {n['title']}" for n in news[:3]])
+                             result['content'] += f"\n\n【最新新闻】\n{news_str}"
+                     except: pass
+
+            
+            count = 1 if isinstance(result, dict) else len(result)
+            return DBResponse(
+                tool_name="get_stock_market_data",
+                parameters={"symbol": query, "data_type": data_type, **kwargs},
+                results=[result] if isinstance(result, dict) else result,
+                results_count=count,
+            )
 
         # 对于热点内容搜索，不需要关键词优化（因为不需要query参数）
         if tool_name == "search_hot_content":
@@ -246,9 +332,38 @@ class DeepSearchAgent:
             )
 
         # 对于需要搜索词的工具，使用关键词优化中间件
-        optimized_response = keyword_optimizer.optimize_keywords(
-            original_query=query, context=f"使用{tool_name}工具进行查询"
-        )
+        try:
+            with ThreadPoolExecutor(max_workers=1) as executor:
+                future = executor.submit(
+                    keyword_optimizer.optimize_keywords,
+                    original_query=query,
+                    context=f"使用{tool_name}工具进行查询",
+                )
+                optimized_response = future.result(
+                    timeout=KEYWORD_OPTIMIZER_HARD_TIMEOUT_SECONDS
+                )
+        except FutureTimeoutError:
+            logger.warning(
+                f"  ⚠️ 关键词优化超过 {KEYWORD_OPTIMIZER_HARD_TIMEOUT_SECONDS}s，降级使用原始查询"
+            )
+            fallback_keywords = keyword_optimizer._fallback_keyword_extraction(query)
+            optimized_response = KeywordOptimizationResponse(
+                original_query=query,
+                optimized_keywords=fallback_keywords,
+                reasoning="关键词优化超时，已降级为备用关键词提取",
+                success=False,
+                error_message="关键词优化超时，已降级为原始关键词",
+            )
+        except Exception as e:
+            logger.warning(f"  ⚠️ 关键词优化异常，降级使用原始查询: {str(e)}")
+            fallback_keywords = keyword_optimizer._fallback_keyword_extraction(query)
+            optimized_response = KeywordOptimizationResponse(
+                original_query=query,
+                optimized_keywords=fallback_keywords,
+                reasoning="关键词优化异常，已降级为备用关键词提取",
+                success=False,
+                error_message=f"关键词优化异常: {str(e)}",
+            )
 
         logger.info(f"  🔍 原始查询: '{query}'")
         logger.info(f"  ✨ 优化后关键词: {optimized_response.optimized_keywords}")

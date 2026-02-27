@@ -11,6 +11,7 @@
 
 import argparse
 import logging
+import uuid
 
 from .crawler_util import *
 from .slider_util import *
@@ -44,3 +45,6 @@ def str2bool(v):
         return False
     else:
         raise argparse.ArgumentTypeError('Boolean value expected.')
+
+def generate_uuid():
+    return str(uuid.uuid4())
