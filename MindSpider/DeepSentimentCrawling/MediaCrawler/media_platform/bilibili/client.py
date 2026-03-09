@@ -57,7 +57,13 @@ class BilibiliClient(AbstractApiClient):
             utils.logger.error(f"[BilibiliClient.request] Failed to decode JSON from response. status_code: {response.status_code}, response_text: {response.text}")
             raise DataFetchError(f"Failed to decode JSON, content: {response.text}")
         if data.get("code") != 0:
-            raise DataFetchError(data.get("message", "unkonw error"))
+            # -112 is standard web-interface restriction ("被降级过滤的请求")
+            # If we hit this, it usually means standard unauthenticated API doesn't work, so return empty data rather than completely throwing
+            error_msg = data.get("message", "unkonw error")
+            utils.logger.error(f"[BilibiliClient.request] API Error: code={data.get('code')}, message={error_msg}")
+            if "被降级" in error_msg or data.get("code") == -112:
+                return {} # return empty data instead of breaking everything
+            raise DataFetchError(error_msg)
         else:
             return data.get("data", {})
 

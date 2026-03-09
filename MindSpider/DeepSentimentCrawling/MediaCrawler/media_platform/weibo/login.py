@@ -77,8 +77,10 @@ class WeiboLogin(AbstractLogin):
         """login weibo website and keep webdriver login state"""
         utils.logger.info("[WeiboLogin.login_by_qrcode] Begin login weibo by qrcode ...")
         await self.context_page.goto(self.weibo_sso_login_url)
+        await asyncio.sleep(2)
+        await asyncio.sleep(2)
         # find login qrcode
-        qrcode_img_selector = "xpath=//img[@class='w-full h-full']"
+        qrcode_img_selector = "img[src*='qr.weibo.cn']"
         base64_qrcode_img = await utils.find_login_qrcode(
             self.context_page,
             selector=qrcode_img_selector

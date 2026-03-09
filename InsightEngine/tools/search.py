@@ -169,6 +169,7 @@ class MediaCrawlerDB:
             'zhihu_content':  f"(COALESCE(CAST(voteup_count AS UNSIGNED), 0) * {self.W_LIKE} + COALESCE(CAST(comment_count AS UNSIGNED), 0) * {self.W_COMMENT})",
             'guba_note':      f"(COALESCE(CAST(read_count AS UNSIGNED), 0) * {self.W_VIEW} + COALESCE(CAST(comment_count AS UNSIGNED), 0) * {self.W_COMMENT})",
             'xueqiu_note':    f"(COALESCE(CAST(like_count AS UNSIGNED), 0) * {self.W_LIKE} + COALESCE(CAST(reply_count AS UNSIGNED), 0) * {self.W_COMMENT} + COALESCE(CAST(share_count AS UNSIGNED), 0) * {self.W_SHARE})",
+            'jiuyangongshe_note': f"(COALESCE(CAST(like_count AS UNSIGNED), 0) * {self.W_LIKE} + COALESCE(CAST(reply_count AS UNSIGNED), 0) * {self.W_COMMENT} + COALESCE(CAST(share_count AS UNSIGNED), 0) * {self.W_SHARE})",
         }
 
         all_queries, params = [], []
@@ -177,10 +178,10 @@ class MediaCrawlerDB:
             if table == 'weibo_note': time_filter_sql, time_filter_param = "`create_date_time` >= %s", start_time.strftime('%Y-%m-%d %H:%M:%S')
             elif table in ['kuaishou_video', 'xhs_note', 'douyin_aweme']: time_col = 'time' if table == 'xhs_note' else 'create_time'; time_filter_sql, time_filter_param = f"`{time_col}` >= %s", str(int(start_time.timestamp() * 1000))
             elif table == 'zhihu_content': time_filter_sql, time_filter_param = "CAST(`created_time` AS UNSIGNED) >= %s", str(int(start_time.timestamp()))
-            elif table in ['guba_note', 'xueqiu_note']: time_filter_sql, time_filter_param = "`create_time` >= %s", str(int(start_time.timestamp() * 1000)) # create_time is crawler time (ms)
+            elif table in ['guba_note', 'xueqiu_note', 'jiuyangongshe_note']: time_filter_sql, time_filter_param = "`create_time` >= %s", str(int(start_time.timestamp() * 1000)) # create_time is crawler time (ms)
             else: time_filter_sql, time_filter_param = "`create_time` >= %s", str(int(start_time.timestamp()))
 
-            content_type = 'note' if table in ['weibo_note', 'xhs_note', 'guba_note', 'xueqiu_note'] else 'content' if table == 'zhihu_content' else 'video'
+            content_type = 'note' if table in ['weibo_note', 'xhs_note', 'guba_note', 'xueqiu_note', 'jiuyangongshe_note'] else 'content' if table == 'zhihu_content' else 'video'
             query_template = "SELECT '{platform}' as p, '{type}' as t, {title} as title, {author} as author, {url} as url, {ts} as ts, {formula} as hotness_score, source_keyword, '{tbl}' as tbl FROM `{tbl}` WHERE {time_filter}"
             
             field_subs = {'platform': table.split('_')[0], 'type': content_type, 'title': 'title', 'author': 'nickname', 'url': 'video_url', 'ts': 'create_time', 'formula': formula, 'tbl': table, 'time_filter': time_filter_sql}
@@ -189,7 +190,7 @@ class MediaCrawlerDB:
             elif table == 'zhihu_content': field_subs.update({'author': 'user_nickname', 'url': 'content_url', 'ts': 'created_time'})
             elif table == 'douyin_aweme': field_subs.update({'url': 'aweme_url'})
             elif table == 'guba_note': field_subs.update({'author': 'author_name', 'url': 'url', 'ts': 'create_time'})
-            elif table == 'xueqiu_note': field_subs.update({'author': 'author_name', 'url': 'url', 'ts': 'create_time'})
+            elif table in ['xueqiu_note', 'jiuyangongshe_note']: field_subs.update({'author': 'author_name', 'url': 'url', 'ts': 'create_time'})
 
             all_queries.append(query_template.format(**field_subs))
             params.append(time_filter_param)
@@ -197,7 +198,7 @@ class MediaCrawlerDB:
         final_query = f"({' ) UNION ALL ( '.join(all_queries)}) ORDER BY hotness_score DESC LIMIT %s"
         raw_results = self._execute_query(final_query, tuple(params) + (limit,))
 
-        formatted_results = [QueryResult(platform=r['p'], content_type=r['t'], title_or_content=r['title'], author_nickname=r.get('author'), url=r['url'], publish_time=self._to_datetime(r['ts']), engagement=self._extract_engagement(r), hotness_score=r.get('hotness_score', 0.0), source_keyword=r.get('source_keyword'), source_table=r['tbl'], financial_sentiment=financial_sentiment_analyzer.analyze_sentiment(r['title'] + " " + (r.get('content') or "")).__dict__ if r['tbl'] in ['guba_note', 'xueqiu_note'] else None) for r in raw_results]
+        formatted_results = [QueryResult(platform=r['p'], content_type=r['t'], title_or_content=r['title'], author_nickname=r.get('author'), url=r['url'], publish_time=self._to_datetime(r['ts']), engagement=self._extract_engagement(r), hotness_score=r.get('hotness_score', 0.0), source_keyword=r.get('source_keyword'), source_table=r['tbl'], financial_sentiment=financial_sentiment_analyzer.analyze_sentiment(r['title'] + " " + (r.get('content') or "")).__dict__ if r['tbl'] in ['guba_note', 'xueqiu_note', 'jiuyangongshe_note'] else None) for r in raw_results]
         return DBResponse("search_hot_content", params_for_log, results=formatted_results, results_count=len(formatted_results))    
 
     def _wrap_query_field_with_dialect(self, field: str) -> str:
@@ -247,6 +248,7 @@ class MediaCrawlerDB:
             'guba_note': {'fields': ['title', 'content', 'source_keyword'], 'type': 'note'},
             'guba_comment': {'fields': ['content'], 'type': 'comment'},
             'xueqiu_note': {'fields': ['title', 'content', 'source_keyword'], 'type': 'note'},
+            'jiuyangongshe_note': {'fields': ['title', 'content', 'source_keyword'], 'type': 'note'},
             'xueqiu_comment': {'fields': ['content'], 'type': 'comment'},
             'daily_news': {'fields': ['title'], 'type': 'news'}, 
         }
@@ -256,10 +258,10 @@ class MediaCrawlerDB:
             where_clauses = []
             
             # Support multiple search terms (original topic + stock code)
-            for topic_term in mapped_topics:
+            for topic_idx, topic_term in enumerate(mapped_topics):
                 search_term = f"%{topic_term}%"
                 for idx, field in enumerate(config['fields']):
-                    pname = f"term_{idx}_{topic_term.replace('%','')}"
+                    pname = f"term_{topic_idx}_{idx}"
                     where_clauses.append(f'{self._wrap_query_field_with_dialect(field)} LIKE :{pname}')
                     param_dict[pname] = search_term
                     
@@ -273,7 +275,7 @@ class MediaCrawlerDB:
                 
                 # Apply financial sentiment analysis for financial tables
                 financial_sentiment = None
-                if table in ['guba_note', 'xueqiu_note', 'tieba_note']:
+                if table in ['guba_note', 'xueqiu_note', 'jiuyangongshe_note', 'tieba_note']:
                     financial_sentiment = financial_sentiment_analyzer.analyze_sentiment(content).__dict__ if content else None
 
                 all_results.append(QueryResult(
@@ -321,7 +323,7 @@ class MediaCrawlerDB:
         # 2. Search on key financial platforms (Guba, Xueqiu) + General (Weibo, Zhihu)
         # Re-use search_topic_globally logic but focused
         all_content = []
-        platforms = ['guba', 'xueqiu', 'weibo', 'zhihu']
+        platforms = ['guba', 'xueqiu', 'jiuyangongshe', 'weibo', 'zhihu']
         
         for q in queries:
             for platform in platforms:
@@ -415,6 +417,7 @@ class MediaCrawlerDB:
             'tieba_note': {'fields': ['title', 'desc', 'source_keyword'], 'type': 'note', 'time_col': 'publish_time', 'time_type': 'str'}, 'daily_news': {'fields': ['title'], 'type': 'news', 'time_col': 'crawl_date', 'time_type': 'date_str'},
             'guba_note': {'fields': ['title', 'content', 'source_keyword'], 'type': 'note', 'time_col': 'create_time', 'time_type': 'ms'},
             'xueqiu_note': {'fields': ['title', 'content', 'source_keyword'], 'type': 'note', 'time_col': 'create_time', 'time_type': 'ms'},
+            'jiuyangongshe_note': {'fields': ['title', 'content', 'source_keyword'], 'type': 'note', 'time_col': 'create_time', 'time_type': 'ms'},
         }
 
         for table, config in search_configs.items():
@@ -482,7 +485,7 @@ class MediaCrawlerDB:
 
     def search_topic_on_platform(
         self,
-        platform: Literal['bilibili', 'weibo', 'douyin', 'kuaishou', 'xhs', 'zhihu', 'tieba', 'guba', 'xueqiu'],
+        platform: Literal['bilibili', 'weibo', 'douyin', 'kuaishou', 'xhs', 'zhihu', 'tieba', 'guba', 'xueqiu', 'jiuyangongshe'],
         topic: str,
         start_date: Optional[str] = None,
         end_date: Optional[str] = None,
@@ -513,7 +516,8 @@ class MediaCrawlerDB:
             'zhihu': [{'table': 'zhihu_content', 'fields': ['title', 'desc', 'content_text', 'source_keyword'], 'type': 'content', 'time_col': 'created_time', 'time_type': 'sec_str'}, {'table': 'zhihu_comment', 'fields': ['content'], 'type': 'comment'}], 
             'tieba': [{'table': 'tieba_note', 'fields': ['title', 'desc', 'source_keyword'], 'type': 'note', 'time_col': 'publish_time', 'time_type': 'str'}, {'table': 'tieba_comment', 'fields': ['content'], 'type': 'comment'}],
             'guba': [{'table': 'guba_note', 'fields': ['title', 'content', 'source_keyword'], 'type': 'note', 'time_col': 'create_time', 'time_type': 'ms'}, {'table': 'guba_comment', 'fields': ['content'], 'type': 'comment'}],
-            'xueqiu': [{'table': 'xueqiu_note', 'fields': ['title', 'content', 'source_keyword'], 'type': 'note', 'time_col': 'create_time', 'time_type': 'ms'}, {'table': 'xueqiu_comment', 'fields': ['content'], 'type': 'comment'}]
+            'xueqiu': [{'table': 'xueqiu_note', 'fields': ['title', 'content', 'source_keyword'], 'type': 'note', 'time_col': 'create_time', 'time_type': 'ms'}, {'table': 'xueqiu_comment', 'fields': ['content'], 'type': 'comment'}],
+            'jiuyangongshe': [{'table': 'jiuyangongshe_note', 'fields': ['title', 'content', 'source_keyword'], 'type': 'note', 'time_col': 'create_time', 'time_type': 'ms'}]
         }
         
         if platform not in all_configs:

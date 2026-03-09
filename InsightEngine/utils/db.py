@@ -64,7 +64,17 @@ async def fetch_all(query: str, params: Optional[Union[Iterable[Any], Dict[str, 
     """
     engine: AsyncEngine = get_async_engine()
     async with engine.connect() as conn:
-        result = await conn.execute(text(query), params or {})
+        if params is None:
+            result = await conn.execute(text(query))
+        elif isinstance(params, dict):
+            result = await conn.execute(text(query), params)
+        elif isinstance(params, (list, tuple)):
+            if isinstance(params, list) and params and isinstance(params[0], (tuple, dict, list)):
+                result = await conn.execute(text(query), params)
+            else:
+                result = await conn.exec_driver_sql(query, tuple(params))
+        else:
+            result = await conn.execute(text(query), params)
         rows = result.mappings().all()
         # 将 RowMapping 转换为普通字典
         return [dict(row) for row in rows]

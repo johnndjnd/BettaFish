@@ -39,7 +39,13 @@ SOURCE_NAMES = {
     "wallstreetcn": "华尔街见闻",
     "thepaper": "澎湃新闻",
     "cls-hot": "财联社",
-    "xueqiu": "雪球热榜"
+    "xueqiu": "雪球热榜",
+    "hupu": "虎扑热榜",
+    "baidu": "百度热榜",
+    "ifeng": "凤凰网热榜",
+    "tencent": "腾讯新闻热榜",
+    "gelonghui": "格隆汇热榜",
+    "fastbull": "法布热榜",
 }
 
 class NewsCollector:

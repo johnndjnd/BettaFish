@@ -39,6 +39,7 @@ class PlatformEnum(str, Enum):
     ZHIHU = "zhihu"
     GUBA = "guba"
     XUEQIU = "xueqiu"
+    JIUYANGONGSHE = "jiuyangongshe"
 
 
 class LoginTypeEnum(str, Enum):

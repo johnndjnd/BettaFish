@@ -181,11 +181,11 @@ class GubaCrawler(AbstractCrawler):
                              url = await link_el.get_attribute("href") if link_el else ""
                              
                              # Content/Process
-                             desc_el = await item.query_selector(".digest, .article_desc")
+                             desc_el = await item.query_selector(".digest, .article_desc, .article_content span")
                              content = await desc_el.inner_text() if desc_el else ""
                              
                              # Time
-                             time_el = await item.query_selector(".time, .publish_time")
+                             time_el = await item.query_selector(".time, .publish_time, .article_content label")
                              publish_time = await time_el.inner_text() if time_el else utils.get_current_date()
                              
                              # Author

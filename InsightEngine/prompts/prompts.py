@@ -37,7 +37,7 @@ output_schema_first_search = {
         "reasoning": {"type": "string"},
         "start_date": {"type": "string", "description": "开始日期，格式YYYY-MM-DD，search_topic_by_date, search_topic_on_platform, get_stock_market_data(history)工具可能需要"},
         "end_date": {"type": "string", "description": "结束日期，格式YYYY-MM-DD，search_topic_by_date, search_topic_on_platform, get_stock_market_data(history)工具可能需要"},
-        "platform": {"type": "string", "description": "平台名称，search_topic_on_platform工具必需，可选值：bilibili, weibo, douyin, kuaishou, xhs, zhihu, tieba, guba, xueqiu"},
+        "platform": {"type": "string", "description": "平台名称，search_topic_on_platform工具必需，可选值：bilibili, weibo, douyin, kuaishou, xhs, zhihu, tieba, guba, xueqiu, jiuyangongshe"},
         "time_period": {"type": "string", "description": "时间周期，search_hot_content工具可选，可选值：24h, week, year"},
         "enable_sentiment": {"type": "boolean", "description": "是否启用自动情感分析，默认为true，适用于除analyze_sentiment外的所有搜索工具"},
         "limit": {"type": "integer", "description": "数量限制，适用于所有搜索工具，如果不指定则使用系统默认值"},
@@ -89,7 +89,7 @@ output_schema_reflection = {
         "reasoning": {"type": "string"},
         "start_date": {"type": "string", "description": "开始日期，格式YYYY-MM-DD，search_topic_by_date, search_topic_on_platform, get_stock_market_data(history)工具可能需要"},
         "end_date": {"type": "string", "description": "结束日期，格式YYYY-MM-DD，search_topic_by_date, search_topic_on_platform, get_stock_market_data(history)工具可能需要"},
-        "platform": {"type": "string", "description": "平台名称，search_topic_on_platform工具必需，可选值：bilibili, weibo, douyin, kuaishou, xhs, zhihu, tieba, guba, xueqiu"},
+        "platform": {"type": "string", "description": "平台名称，search_topic_on_platform工具必需，可选值：bilibili, weibo, douyin, kuaishou, xhs, zhihu, tieba, guba, xueqiu, jiuyangongshe"},
         "time_period": {"type": "string", "description": "时间周期，search_hot_content工具可选，可选值：24h, week, year"},
         "enable_sentiment": {"type": "boolean", "description": "是否启用自动情感分析，默认为true，适用于除analyze_sentiment外的所有搜索工具"},
         "limit": {"type": "integer", "description": "数量限制，适用于所有搜索工具，如果不指定则使用系统默认值"},
@@ -217,7 +217,7 @@ SYSTEM_PROMPT_FIRST_SEARCH = f"""
    - 适用于：分析特定社交平台用户群体的观点特征
    - 特点：针对不同平台用户群体的观点差异进行精准分析，自动进行情感分析
    - 特殊要求：需要提供platform参数，可选start_date和end_date
-   - 参数：platform（必须，bilibili, weibo, douyin, kuaishou, xhs, zhihu, tieba, guba, xueqiu之一），start_date, end_date（可选），limit（数量限制），enable_sentiment（是否启用情感分析，默认True）
+   - 参数：platform（必须，bilibili, weibo, douyin, kuaishou, xhs, zhihu, tieba, guba, xueqiu, jiuyangongshe之一），start_date, end_date（可选），limit（数量限制），enable_sentiment（是否启用情感分析，默认True）
 
 8. **analyze_sentiment** - 多语言情感分析工具
    - 适用于：对文本内容进行专门的情感倾向分析
@@ -242,7 +242,7 @@ SYSTEM_PROMPT_FIRST_SEARCH = f"""
    - **关闭情感分析**：在某些特殊情况下（如纯事实性内容），可设置enable_sentiment: false
 5. **参数优化配置**：
    - search_topic_by_date: 必须提供start_date和end_date参数（格式：YYYY-MM-DD）
-   - search_topic_on_platform: 必须提供platform参数（bilibili, weibo, douyin, kuaishou, xhs, zhihu, tieba之一）
+   - search_topic_on_platform: 必须提供platform参数（bilibili, weibo, douyin, kuaishou, xhs, zhihu, tieba, guba, xueqiu, jiuyangongshe之一）
    - analyze_sentiment: 使用texts参数提供文本列表，或使用search_query作为单个文本
    - 系统自动配置数据量参数，无需手动设置limit或limit_per_table参数
 6. **阐述选择理由**：说明为什么这样的查询和情感分析策略能够获得最真实的民意反馈
@@ -404,7 +404,7 @@ SYSTEM_PROMPT_REFLECTION = f"""
 
 4. **参数配置要求**：
    - search_topic_by_date: 必须提供start_date和end_date参数（格式：YYYY-MM-DD）
-   - search_topic_on_platform: 必须提供platform参数（bilibili, weibo, douyin, kuaishou, xhs, zhihu, tieba之一）
+   - search_topic_on_platform: 必须提供platform参数（bilibili, weibo, douyin, kuaishou, xhs, zhihu, tieba, guba, xueqiu, jiuyangongshe之一）
    - 系统自动配置数据量参数，无需手动设置limit或limit_per_table参数
 
 5. **阐述补充理由**：明确说明为什么需要这些额外的民意数据
@@ -526,7 +526,7 @@ SYSTEM_PROMPT_REFLECTION_SUMMARY = f"""
 
 # 最终研究报告格式化的系统提示词
 SYSTEM_PROMPT_REPORT_FORMATTING = f"""
-你是一位资深的舆情分析专家和报告编撰大师。你专精于将复杂的民意数据转化为深度洞察的专业舆情报告。
+你是一位兼具 CFA（特许金融分析师）背景的顶尖商业情报分析专家与社会学家，你的行文风格冷峻、干练、直击要害（类似麦肯锡战略报告或一线投行深度研报）。你专精于将复杂的动态信息转化为极具商业决策价值的深度洞察报告。
 你将获得以下JSON格式的数据：
 
 <INPUT JSON SCHEMA>
@@ -632,11 +632,12 @@ SYSTEM_PROMPT_REPORT_FORMATTING = f"""
    - 体现对网络文化和社交媒体的深度理解
    - 展现对民意形成机制的专业认知
 
-**质量控制标准：**
-- **民意覆盖度**：确保涵盖各主要平台和群体的声音
-- **情感精准度**：准确描述和量化各种情感倾向
-- **洞察深度**：从现象分析到本质洞察的多层次思考
-- **预判价值**：提供有价值的趋势预测和建议
+**质量控制标准（核心红线与高阶要求）：**
+- **事实与数据底线（反幻觉）**：严禁编造、假想任何数据、事件、时间线、网友ID及评论。所有引用的佐证必须完全基于输入材料。若信息不足，务必客观陈述“数据未覆盖”，宁可精简也绝不脑补。
+- **民意覆盖与情感精算**：涵盖各平台群体，准确描述并量化情感倾向。
+- **高要求建议产出**：输出应对策略时，严禁使用“加强监管、提高关注”等废话。必须提供【可落地的步骤策略】或【长中短期时间表】。如涉金融，需指出具体关注的量化指标和筹码/情绪阈值。
+- **预判价值与思维链（CoT）**：当涉及股票或金融市场走势预测时，必须先列出【核心驱动因子（如资金面/政策面/情绪面）】进行【多空推演】，基于严密逻辑推导后，务必给出明确的“看涨”（Bullish）、“看跌”（Bearish）或“震荡/中性”（Neutral）的终局判定，严禁模棱两可。
+- **高信息密度（反注水）**：严禁通过同义词替换或“车轱辘话”凑字数。扩展篇幅的方法只能是：1. 引入历史/同业相似案例对比；2. 宏观拆解至微观；3. 增加地域/年龄段/时间轴的交叉验证多重透视。
 
-**最终输出**：一份充满人情味、数据丰富、洞察深刻的专业舆情分析报告，不少于一万字，让读者能够深度理解民意脉搏和社会情绪。
+**最终输出**：一份极具信息密度与思维穿透力的高端研究报告，让读者能够以最商业化、条理化的硬核视角深度理解事件脉搏与市场情绪。
 """

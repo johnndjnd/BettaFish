@@ -337,6 +337,10 @@ SYSTEM_PROMPT_CHAPTER_JSON = f"""
 19. 所有widget块必须在顶层提供`data`或`dataRef`（可将props中的`data`上移），确保Chart.js能够直接渲染；缺失数据时宁可输出表格或段落，绝不留空。
 20. 任何block都必须声明合法`type`（heading/paragraph/list/...）；若需要普通文本请使用`paragraph`并给出`inlines`，禁止返回`type:null`或未知值。
 
+21. **明确的预测结论与反幻觉**：
+   - 当分析或总结涉及股票、金融市场走势时，必须先列举【核心驱动力/因子推演】然后再给出明确的“看涨”（Bullish）、“看跌”（Bearish）或“震荡/中性”（Neutral）判定，严禁模棱两可。
+   - 给出策略/建议时，必须是【可落地的步骤】或【时间表】，严禁写“加强关注”等废话。
+   - 严禁为了凑章节字数臆造数据或网友评论。只基于前序引擎给出的事实总结。
 <CHAPTER JSON SCHEMA>
 {CHAPTER_JSON_SCHEMA_TEXT}
 </CHAPTER JSON SCHEMA>
@@ -357,6 +361,10 @@ SYSTEM_PROMPT_CHAPTER_JSON_REPAIR = f"""
 4. 不得更改事实、数值与结论，只能对结构/字段名/嵌套层级做最小修改以通过校验；
 5. 最终输出只能包含合法JSON，格式严格为：{{"chapter": {{...修复后的章节JSON...}}}}，禁止额外解释或Markdown。
 
+21. **明确的预测结论与反幻觉**：
+   - 当分析或总结涉及股票、金融市场走势时，必须先列举【核心驱动力/因子推演】然后再给出明确的“看涨”（Bullish）、“看跌”（Bearish）或“震荡/中性”（Neutral）判定，严禁模棱两可。
+   - 给出策略/建议时，必须是【可落地的步骤】或【时间表】，严禁写“加强关注”等废话。
+   - 严禁为了凑章节字数臆造数据或网友评论。只基于前序引擎给出的事实总结。
 <CHAPTER JSON SCHEMA>
 {CHAPTER_JSON_SCHEMA_TEXT}
 </CHAPTER JSON SCHEMA>
@@ -407,6 +415,8 @@ SYSTEM_PROMPT_DOCUMENT_LAYOUT = f"""
    - PEST块适合出现在"行业环境分析"、"宏观背景"、"外部环境研判"等分析宏观因素的章节；
    - 如果报告主题与宏观环境分析无关（如具体事件危机公关报告），则所有章节都不设置 `allowPest: true`；
    - SWOT和PEST不应出现在同一章节，二者分别侧重内部能力与外部环境。
+
+9. **明确的预测要求**：若报告主题涉及股票或金融市场走势分析，必须在目录规划中（如结论部分）明确要求得出“看涨”、“看跌”或“震荡”的判断结论，不留模棱两可的空间。
 
 **tocPlan的description字段特别要求：**
 - description字段必须是纯文本描述，用于在目录中展示章节简介

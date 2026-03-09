@@ -59,6 +59,7 @@ class XueqiuCrawler(AbstractCrawler):
             await self.browser_context.add_init_script(path="libs/stealth.min.js")
             self.context_page = await self.browser_context.new_page()
             await self.context_page.goto(self.index_url)
+            await asyncio.sleep(3)
 
             await self.search()
             
@@ -146,7 +147,14 @@ class XueqiuCrawler(AbstractCrawler):
                  utils.logger.info(f"[XueqiuCrawler] Searching for keyword: {keyword}")
                  try:
                      # Use the specific search URL provided by the user (general search behavior)
-                     search_url = f"https://xueqiu.com/k?q={keyword}"
+                     # First visit general search to initialize context/WAF cookies
+                     # First visit general search to initialize context/WAF cookies
+                     init_url = f"https://xueqiu.com/k?q={keyword}"
+                     await self.context_page.goto(init_url)
+                     await self.context_page.wait_for_timeout(3000)
+
+                     # Then explicitly visit the discussion (status) tab
+                     search_url = f"https://xueqiu.com/k?q={keyword}&type=status"
                      await self.context_page.goto(search_url)
 
                      # Check if it redirected to a stock page or staying on search list

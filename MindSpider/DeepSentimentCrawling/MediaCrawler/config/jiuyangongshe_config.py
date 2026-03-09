@@ -1,0 +1,12 @@
+
+# 韭研公社平台配置
+
+# 每天最大抓取数量
+MAX_NOTES_PER_DAY = 20
+
+# 是否抓取评论
+CRAWLER_MAX_COMMENTS_COUNT_SINGLENOTES = 50
+
+# 是否抓取创作者
+JIUYANGONGSHE_CRAWLER_CREATOR = False
+

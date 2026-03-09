@@ -30,7 +30,7 @@ class PlatformCrawler:
     def __init__(self):
         """初始化平台爬虫管理器"""
         self.mediacrawler_path = Path(__file__).parent / "MediaCrawler"
-        self.supported_platforms = ['xhs', 'dy', 'ks', 'bili', 'wb', 'tieba', 'zhihu', 'guba', 'xueqiu']
+        self.supported_platforms = ['xhs', 'dy', 'ks', 'bili', 'wb', 'tieba', 'zhihu', 'guba', 'xueqiu', 'jiuyangongshe']
         self.crawl_stats = {}
         
         # 确保MediaCrawler目录存在
@@ -209,8 +209,6 @@ postgresql_db_config = {{
                     new_lines.append('ENABLE_GET_COMMENTS = True')
                 elif line.startswith('CRAWLER_MAX_COMMENTS_COUNT_SINGLENOTES = '):
                     new_lines.append('CRAWLER_MAX_COMMENTS_COUNT_SINGLENOTES = 20')
-                elif line.startswith('HEADLESS = '):
-                    new_lines.append('HEADLESS = True')  # 使用无头模式
                 else:
                     new_lines.append(line)
             
@@ -277,27 +275,30 @@ postgresql_db_config = {{
             logger.info(f"执行命令: {' '.join(cmd)}")
             
             # 切换到MediaCrawler目录并执行
-            result = subprocess.run(
+            process = subprocess.Popen(
                 cmd,
                 cwd=self.mediacrawler_path,
-                timeout=3600,  # 60分钟超时
                 stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                text=True
+                stderr=subprocess.STDOUT,
+                text=True,
+                bufsize=1, errors='replace'
             )
             
-            # 手动输出捕获的日志到控制台(为了让用户看到进度)
-            if result.stdout:
-                print(result.stdout)
-            if result.stderr:
-                print(result.stderr)
+            output_lines = []
+            
+            # 实时捕获日志输出(为让用户立刻看扫码链接)
+            for line in process.stdout:
+                print(line, end='', flush=True)
+                output_lines.append(line.rstrip())
+                
+            process.wait(timeout=3600)
+            process.returncode = process.returncode
 
             end_time = datetime.now()
             duration = (end_time - start_time).total_seconds()
             
             # 记录执行日志
-            output_lines = result.stdout.splitlines() if result.stdout else []
-            error_lines = result.stderr.splitlines() if result.stderr else []
+            error_lines = [] # 已合并到stdout
             
             # 提取统计信息
             parsed_stats = self._parse_crawl_output(output_lines, error_lines)
@@ -309,8 +310,8 @@ postgresql_db_config = {{
                 "duration_seconds": duration,
                 "start_time": start_time.isoformat(),
                 "end_time": end_time.isoformat(),
-                "return_code": result.returncode,
-                "success": result.returncode == 0,
+                "return_code": process.returncode,
+                "success": process.returncode == 0,
                 "notes_count": parsed_stats.get("notes_count", 0),
                 "comments_count": parsed_stats.get("comments_count", 0),
                 "errors_count": parsed_stats.get("errors_count", 0)
@@ -319,10 +320,10 @@ postgresql_db_config = {{
             # 保存统计信息
             self.crawl_stats[platform] = crawl_stats
             
-            if result.returncode == 0:
+            if process.returncode == 0:
                 logger.info(f"✅ {platform} 爬取完成，耗时: {duration:.1f}秒")
             else:
-                logger.error(f"❌ {platform} 爬取失败，返回码: {result.returncode}")
+                logger.error(f"❌ {platform} 爬取失败，返回码: {process.returncode}")
             
             return crawl_stats
             

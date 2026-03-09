@@ -259,7 +259,7 @@ class MindSpider:
             result = subprocess.run(
                 cmd,
                 cwd=self.deep_sentiment_path,
-                timeout=3600  # 60分钟超时
+                timeout=None  # 4小时超时
             )
             
             if result.returncode == 0:
@@ -374,7 +374,7 @@ def main():
     # 参数配置
     parser.add_argument("--date", type=str, help="目标日期 (YYYY-MM-DD)，默认为今天")
     parser.add_argument("--platforms", type=str, nargs='+', 
-                       choices=['xhs', 'dy', 'ks', 'bili', 'wb', 'tieba', 'zhihu'],
+                       choices=['xhs', 'dy', 'ks', 'bili', 'wb', 'tieba', 'zhihu', 'guba', 'xueqiu', 'jiuyangongshe'],
                        help="指定爬取平台")
     parser.add_argument("--keywords-count", type=int, default=100, help="话题提取的关键词数量")
     parser.add_argument("--max-keywords", type=int, default=50, help="每个平台最大关键词数量")

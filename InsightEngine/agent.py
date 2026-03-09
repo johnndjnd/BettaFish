@@ -39,7 +39,7 @@ from .utils.config import Settings, settings
 ENABLE_CLUSTERING: bool = True  # 是否启用聚类采样
 MAX_CLUSTERED_RESULTS: int = 50  # 聚类后最大返回结果数
 RESULTS_PER_CLUSTER: int = 5  # 每个聚类返回的结果数
-KEYWORD_OPTIMIZER_HARD_TIMEOUT_SECONDS: int = 25  # 关键词优化硬超时，防止流程卡死
+KEYWORD_OPTIMIZER_HARD_TIMEOUT_SECONDS: int = 12  # 关键词优化硬超时，防止流程卡死
 
 
 class DeepSearchAgent:
@@ -332,17 +332,18 @@ class DeepSearchAgent:
             )
 
         # 对于需要搜索词的工具，使用关键词优化中间件
+        executor = ThreadPoolExecutor(max_workers=1)
+        future = executor.submit(
+            keyword_optimizer.optimize_keywords,
+            original_query=query,
+            context=f"使用{tool_name}工具进行查询",
+        )
         try:
-            with ThreadPoolExecutor(max_workers=1) as executor:
-                future = executor.submit(
-                    keyword_optimizer.optimize_keywords,
-                    original_query=query,
-                    context=f"使用{tool_name}工具进行查询",
-                )
-                optimized_response = future.result(
-                    timeout=KEYWORD_OPTIMIZER_HARD_TIMEOUT_SECONDS
-                )
+            optimized_response = future.result(
+                timeout=KEYWORD_OPTIMIZER_HARD_TIMEOUT_SECONDS
+            )
         except FutureTimeoutError:
+            future.cancel()
             logger.warning(
                 f"  ⚠️ 关键词优化超过 {KEYWORD_OPTIMIZER_HARD_TIMEOUT_SECONDS}s，降级使用原始查询"
             )
@@ -364,6 +365,8 @@ class DeepSearchAgent:
                 success=False,
                 error_message=f"关键词优化异常: {str(e)}",
             )
+        finally:
+            executor.shutdown(wait=False, cancel_futures=True)
 
         logger.info(f"  🔍 原始查询: '{query}'")
         logger.info(f"  ✨ 优化后关键词: {optimized_response.optimized_keywords}")

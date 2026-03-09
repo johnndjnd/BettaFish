@@ -71,7 +71,7 @@ class KuaishouLogin(AbstractLogin):
         login_button_ele = self.context_page.locator(
             "xpath=//p[text()='登录']"
         )
-        await login_button_ele.click()
+        await login_button_ele.click(timeout=5000)
 
         # find login qrcode
         qrcode_img_selector = "//div[@class='qrcode-img']//img"

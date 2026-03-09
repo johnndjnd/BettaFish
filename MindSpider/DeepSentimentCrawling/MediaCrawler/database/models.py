@@ -462,6 +462,33 @@ class GubaComment(Base):
     like_count = Column(String(64), nullable=True)
     create_time = Column(BigInteger, nullable=True)
 
+class JiuyangongsheNote(Base):
+    __tablename__ = "jiuyangongshe_note"
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    note_id = Column(String(64), nullable=False, index=True, unique=True)
+    title = Column(Text, nullable=True)
+    content = Column(Text, nullable=True)
+    publish_time = Column(String(64), nullable=True)
+    author_name = Column(String(255), nullable=True)
+    url = Column(String(255), nullable=True)
+    like_count = Column(String(64), nullable=True, default="0")
+    reply_count = Column(String(64), nullable=True, default="0")
+    share_count = Column(String(64), nullable=True, default="0")
+    source_keyword = Column(String(255), nullable=True)
+    create_time = Column(BigInteger, default=lambda: int(time.time() * 1000))
+    last_modify_time = Column(BigInteger, default=lambda: int(time.time() * 1000))
+
+class JiuyangongsheComment(Base):
+    __tablename__ = "jiuyangongshe_comment"
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    comment_id = Column(String(64), nullable=False, index=True, unique=True)
+    note_id = Column(String(64), nullable=False, index=True)
+    content = Column(Text, nullable=True)
+    publish_time = Column(String(64), nullable=True)
+    author_name = Column(String(255), nullable=True)
+    create_time = Column(BigInteger, default=lambda: int(time.time() * 1000))
+    last_modify_time = Column(BigInteger, default=lambda: int(time.time() * 1000))
+
 class XueqiuNote(Base):
     __tablename__ = 'xueqiu_note'
     id = Column(Integer, primary_key=True, autoincrement=True)
@@ -491,3 +518,5 @@ class XueqiuComment(Base):
     author_name = Column(String(255), nullable=True)
     like_count = Column(String(64), nullable=True)
     create_time = Column(BigInteger, nullable=True)
+
+
