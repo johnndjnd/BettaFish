@@ -5,8 +5,7 @@
 <a href="https://trendshift.io/repositories/15286" target="_blank"><img src="https://trendshift.io/api/badge/repositories/15286" alt="666ghj%2FBettaFish | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a>
 
 <a href="https://aihubmix.com/?aff=8Ds9" target="_blank"><img src="./static/image/logo_aihubmix.png" alt="666ghj%2FBettaFish | Trendshift" height="40"/></a>&ensp;
-<a href="https://open.anspire.cn/?share_code=3E1FUOUH" target="_blank"><img src="./static/image/logo_anspire.png" alt="666ghj%2FBettaFish | Trendshift" height="40"/></a>&ensp;
-<a href="https://www.swiftproxy.net/?ref=dai" target="_blank"><img src="./static/image/logo_SwiftProxy.png" alt="666ghj%2FBettaFish | Trendshift" height="40"/></a>
+<a href="https://open.anspire.cn/?share_code=3E1FUOUH" target="_blank"><img src="./static/image/logo_anspire.png" alt="666ghj%2FBettaFish | Trendshift" height="40"/></a>
 
 [![GitHub Stars](https://img.shields.io/github/stars/666ghj/BettaFish?style=flat-square)](https://github.com/666ghj/BettaFish/stargazers)
 [![GitHub Watchers](https://img.shields.io/github/watchers/666ghj/BettaFish?style=flat-square)](https://github.com/666ghj/BettaFish/watchers)
@@ -76,11 +75,6 @@ LLM模型API赞助：<a href="https://aihubmix.com/?aff=8Ds9" target="_blank"><i
 <details>
 <summary>AI联网搜索、文件解析及网页内容抓取等智能体核心能力提供商：</a><span style="margin-left: 10px"><a href="https://open.anspire.cn/?share_code=3E1FUOUH" target="_blank"><img src="./static/image/logo_anspire.png" alt="666ghj%2FBettaFish | Trendshift" height="50"/></a></summary>
 安思派开放平台(Anspire Open)是面向智能体时代的领先的基础设施提供商。我们为开发者提供构建强大智能体所需的核心能力栈，现已上线AI联网搜索【多版本，极具竞争力的价格】、文件解析【限免】及网页内容抓取【限免】、云端浏览器自动化（Anspire Browser Agent）【内测】、多轮改写等服务，持续为智能体连接并操作复杂的数字世界提供坚实基础。可无缝集成至Dify、Coze、元器等主流智能体平台。通过透明点数计费体系与模块化设计，为企业提供高效、低成本的定制化支持，加速智能化升级进程。
-</details>
-
-<details>
-<summary>免费试用流量，永不过期！覆盖全球 IP资源，轻松应对数据爬取与大数据采集：</a><span style="margin-left: 10px"><a href="https://www.swiftproxy.net/?ref=dai" target="_blank"><img src="./static/image/logo_SwiftProxy.png" alt="666ghj%2FBettaFish | Trendshift" height="40"/></a></summary>
-免费试用流量，流量时效永不过期！覆盖 200+ 国家与地区的 9000 万+高品质真实住宅 IP，全面支持 HTTP(S) / SOCKS5 协议与无限并发连接，轻松应对数据爬取、市场调研与大数据采集，保障 99.99% 稳定运行。立即开启全球高效代理访问。
 </details>
 
 ## 🏗️ 系统架构
@@ -172,11 +166,6 @@ BettaFish/
 │   ├── ir/                                 # 报告中间表示（IR）契约与校验
 │   │   ├── schema.py                       # 块/标记Schema常量定义
 │   │   └── validator.py                    # 章节JSON结构校验器
-│   ├── graphrag/                           # GraphRAG 知识图谱构建与检索
-│   │   ├── graph_builder.py                # state+forum日志→知识图谱
-│   │   ├── graph_storage.py                # Graph对象管理与graphrag.json落盘
-│   │   ├── query_engine.py                 # 关键词/类型/深度检索入口
-│   │   └── ...                             # forum/state解析、提示词等
 │   ├── nodes/                              # 全流程推理节点
 │   │   ├── base_node.py                    # 节点基类+日志/状态钩子
 │   │   ├── template_selection_node.py      # 模板候选收集与LLM筛选
@@ -513,9 +502,6 @@ python report_engine_only.py --skip-markdown
 # 显示详细日志
 python report_engine_only.py --verbose
 
-# 按需开启 GraphRAG 并调整查询次数（未传参则遵循 .env，默认关闭）
-python report_engine_only.py --graphrag-enabled true --graphrag-max-queries 3
-
 # 查看帮助信息
 python report_engine_only.py --help
 ```
@@ -531,7 +517,6 @@ python report_engine_only.py --help
    - PDF报告（如果有依赖）保存到 `final_reports/pdf/` 目录
    - Markdown报告（可用 `--skip-markdown` 关闭）保存到 `final_reports/md/` 目录
    - 文件命名格式：`final_report_{主题}_{时间戳}.html/pdf/md`
-6. **GraphRAG 可选启用**：命令行参数优先于 `.env`，若两者均未配置则保持关闭状态
 
 **注意事项：**
 
