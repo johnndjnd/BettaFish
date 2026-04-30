@@ -147,8 +147,15 @@ class TemplateSelectionNode(BaseNode):
 
         # 检查响应是否为空
         if not response or not response.strip():
-            logger.error("LLM返回空响应")
-            return None
+            logger.warning("模板选择流式调用返回空响应，尝试非流式重试一次")
+            try:
+                response = self.llm_client.invoke(SYSTEM_PROMPT_TEMPLATE_SELECTION, user_message)
+            except Exception as exc:
+                logger.error(f"模板选择非流式重试失败: {exc}")
+                return None
+            if not response or not response.strip():
+                logger.error("LLM返回空响应")
+                return None
 
         logger.info(f"LLM原始响应: {response}")
 

@@ -4,6 +4,7 @@
 """
 
 import json
+import re
 from typing import Dict, Any, List
 from json.decoder import JSONDecodeError
 from loguru import logger
@@ -18,6 +19,8 @@ from ..utils.text_processing import (
     fix_incomplete_json,
     format_search_results_for_prompt
 )
+from ..utils.config import settings
+from ..tools.backtest_validation_tool import validate_event_prediction_with_backtest
 
 # 导入论坛读取工具
 import sys
@@ -29,6 +32,36 @@ try:
 except ImportError:
     FORUM_READER_AVAILABLE = False
     logger.warning("无法导入forum_reader模块，将跳过HOST发言读取功能")
+
+
+def _extract_stock_hint(*texts: str) -> str:
+    merged = "\n".join([str(t or "") for t in texts])
+    m = re.search(r"\b(\d{6})\b", merged)
+    if m:
+        return m.group(1)
+    # fallback: take first non-empty token
+    for text in texts:
+        if not text:
+            continue
+        token = str(text).strip().split(" ")[0]
+        if token:
+            return token[:20]
+    return ""
+
+
+def _strip_directional_conclusion(summary_text: str, reason: str) -> str:
+    """
+    Keep evidence, but neutralize direct long/short action when backtest gate fails.
+    """
+    lines = []
+    for line in (summary_text or "").splitlines():
+        lowered = line.lower()
+        if any(k in lowered for k in ("偏多", "偏空", "看多", "看空", "买入", "卖出", "加仓", "减仓")):
+            continue
+        lines.append(line)
+    lines.append("")
+    lines.append(f"[回测门控提示] 已降置信处理：{reason}")
+    return "\n".join(lines).strip()
 
 
 class FirstSummaryNode(StateMutationNode):
@@ -151,7 +184,9 @@ class FirstSummaryNode(StateMutationNode):
                     # 如果不是JSON格式，直接返回清理后的文本
                     return cleaned_output
             
-            # 提取段落内容
+            # 提取段落内容（兼容部分网关返回 list[dict]）
+            if isinstance(result, list):
+                result = next((item for item in result if isinstance(item, dict)), {})
             if isinstance(result, dict):
                 paragraph_content = result.get("paragraph_latest_state", "")
                 if paragraph_content:
@@ -180,6 +215,35 @@ class FirstSummaryNode(StateMutationNode):
         try:
             # 生成总结
             summary = self.run(input_data, **kwargs)
+            raw_data = input_data if isinstance(input_data, dict) else {}
+
+            if settings.ENABLE_BACKTEST_VALIDATION_GATE:
+                summary_text = str(summary or "")
+                needs_gate = any(k in summary_text for k in ("偏多", "偏空", "看多", "看空", "买入", "卖出"))
+                if needs_gate:
+                    stock_hint = _extract_stock_hint(
+                        raw_data.get("search_query"),
+                        raw_data.get("title"),
+                        raw_data.get("content"),
+                    )
+                    event_keyword = str(raw_data.get("search_query") or raw_data.get("title") or "").strip()
+                    if stock_hint and event_keyword:
+                        bt = validate_event_prediction_with_backtest(
+                            stock_name_or_code=stock_hint,
+                            event_keyword=event_keyword,
+                            lookback_years=settings.BACKTEST_GATE_LOOKBACK_YEARS,
+                            hold_days=settings.BACKTEST_GATE_HOLD_DAYS,
+                            max_events=settings.BACKTEST_GATE_MAX_EVENTS,
+                            min_events=settings.BACKTEST_GATE_MIN_EVENTS,
+                            min_mean_abnormal=settings.BACKTEST_GATE_MIN_MEAN_ABNORMAL,
+                            min_hit_ratio=settings.BACKTEST_GATE_MIN_HIT_RATIO,
+                            min_t_stat=settings.BACKTEST_GATE_MIN_T_STAT,
+                            max_allowed_drawdown=settings.BACKTEST_GATE_MAX_DRAWDOWN,
+                        )
+                        if not bt.passed:
+                            reason = bt.decision_reason or bt.error or "validation failed"
+                            summary = _strip_directional_conclusion(summary_text, reason)
+                            logger.info(f"回测门控触发降置信: {reason}")
             
             # 更新状态
             if 0 <= paragraph_index < len(state.paragraphs):
@@ -316,7 +380,9 @@ class ReflectionSummaryNode(StateMutationNode):
                     # 如果不是JSON格式，直接返回清理后的文本
                     return cleaned_output
             
-            # 提取更新后的段落内容
+            # 提取更新后的段落内容（兼容部分网关返回 list[dict]）
+            if isinstance(result, list):
+                result = next((item for item in result if isinstance(item, dict)), {})
             if isinstance(result, dict):
                 updated_content = result.get("updated_paragraph_latest_state", "")
                 if updated_content:
@@ -345,6 +411,35 @@ class ReflectionSummaryNode(StateMutationNode):
         try:
             # 生成更新后的总结
             updated_summary = self.run(input_data, **kwargs)
+            raw_data = input_data if isinstance(input_data, dict) else {}
+
+            if settings.ENABLE_BACKTEST_VALIDATION_GATE:
+                summary_text = str(updated_summary or "")
+                needs_gate = any(k in summary_text for k in ("偏多", "偏空", "看多", "看空", "买入", "卖出"))
+                if needs_gate:
+                    stock_hint = _extract_stock_hint(
+                        raw_data.get("search_query"),
+                        raw_data.get("title"),
+                        raw_data.get("content"),
+                    )
+                    event_keyword = str(raw_data.get("search_query") or raw_data.get("title") or "").strip()
+                    if stock_hint and event_keyword:
+                        bt = validate_event_prediction_with_backtest(
+                            stock_name_or_code=stock_hint,
+                            event_keyword=event_keyword,
+                            lookback_years=settings.BACKTEST_GATE_LOOKBACK_YEARS,
+                            hold_days=settings.BACKTEST_GATE_HOLD_DAYS,
+                            max_events=settings.BACKTEST_GATE_MAX_EVENTS,
+                            min_events=settings.BACKTEST_GATE_MIN_EVENTS,
+                            min_mean_abnormal=settings.BACKTEST_GATE_MIN_MEAN_ABNORMAL,
+                            min_hit_ratio=settings.BACKTEST_GATE_MIN_HIT_RATIO,
+                            min_t_stat=settings.BACKTEST_GATE_MIN_T_STAT,
+                            max_allowed_drawdown=settings.BACKTEST_GATE_MAX_DRAWDOWN,
+                        )
+                        if not bt.passed:
+                            reason = bt.decision_reason or bt.error or "validation failed"
+                            updated_summary = _strip_directional_conclusion(summary_text, reason)
+                            logger.info(f"反思回测门控触发降置信: {reason}")
             
             # 更新状态
             if 0 <= paragraph_index < len(state.paragraphs):

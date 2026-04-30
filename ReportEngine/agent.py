@@ -182,6 +182,7 @@ class ReportAgent:
     """
     _CONTENT_SPARSE_MIN_ATTEMPTS = 3
     _CONTENT_SPARSE_WARNING_TEXT = "本章LLM生成的内容字数可能过低，必要时可以尝试重新运行程序。"
+    _NON_SPARSE_CONTENT_MAX_ATTEMPTS = 2
     _STRUCTURAL_RETRY_ATTEMPTS = 2
     
     def __init__(self, config: Optional[Settings] = None):
@@ -595,6 +596,7 @@ class ReportAgent:
                 best_sparse_score = -1
                 fallback_used = False
                 while attempt <= chapter_max_attempts:
+                    attempt_started_at = datetime.now()
                     try:
                         chapter_payload = self.chapter_generation_node.run(
                             section,
@@ -605,14 +607,18 @@ class ReportAgent:
                         break
                     except (ChapterJsonParseError, ChapterContentError, ChapterValidationError) as structured_error:
                         if isinstance(structured_error, ChapterContentError):
-                            error_kind = "content_sparse"
-                            readable_label = "内容密度异常"
+                            content_reason = getattr(structured_error, "reason_code", "content_sparse")
+                            error_kind = str(content_reason or "content_sparse")
+                            readable_label = (
+                                "内容密度异常" if error_kind == "content_sparse" else "章节内容约束未满足"
+                            )
                         elif isinstance(structured_error, ChapterValidationError):
                             error_kind = "validation"
                             readable_label = "结构校验失败"
                         else:
                             error_kind = "json_parse"
                             readable_label = "JSON解析失败"
+                        attempt_elapsed = (datetime.now() - attempt_started_at).total_seconds()
                         if isinstance(structured_error, ChapterContentError):
                             candidate = getattr(structured_error, "chapter_payload", None)
                             candidate_score = getattr(structured_error, "body_characters", 0) or 0
@@ -620,26 +626,36 @@ class ReportAgent:
                                 if candidate_score > best_sparse_score:
                                     best_sparse_candidate = deepcopy(candidate)
                                     best_sparse_score = candidate_score
+                        max_attempt_for_error = chapter_max_attempts
+                        if isinstance(structured_error, ChapterContentError) and error_kind != "content_sparse":
+                            max_attempt_for_error = min(
+                                chapter_max_attempts,
+                                self._NON_SPARSE_CONTENT_MAX_ATTEMPTS,
+                            )
                         will_fallback = (
                             isinstance(structured_error, ChapterContentError)
+                            and error_kind == "content_sparse"
                             and attempt >= chapter_max_attempts
                             and attempt >= self._CONTENT_SPARSE_MIN_ATTEMPTS
                             and best_sparse_candidate is not None
                         )
                         logger.warning(
-                            "章节 {title} {label}（第 {attempt}/{total} 次尝试）: {error}",
+                            "章节 {title} {label}（第 {attempt}/{total} 次尝试，reason={reason}，耗时={elapsed:.1f}s）: {error}",
                             title=section.title,
                             label=readable_label,
                             attempt=attempt,
-                            total=chapter_max_attempts,
+                            total=max_attempt_for_error,
+                            reason=error_kind,
+                            elapsed=attempt_elapsed,
                             error=structured_error,
                         )
-                        status_value = 'retrying' if attempt < chapter_max_attempts or will_fallback else 'error'
+                        status_value = 'retrying' if attempt < max_attempt_for_error or will_fallback else 'error'
                         status_payload = {
                             'chapterId': section.chapter_id,
                             'title': section.title,
                             'status': status_value,
                             'attempt': attempt,
+                            'attemptElapsedSeconds': round(attempt_elapsed, 3),
                             'error': str(structured_error),
                             'reason': error_kind,
                         }
@@ -659,7 +675,7 @@ class ReportAgent:
                             chapter_payload = self._finalize_sparse_chapter(best_sparse_candidate)
                             fallback_used = True
                             break
-                        if attempt >= chapter_max_attempts:
+                        if attempt >= max_attempt_for_error:
                             raise
                         attempt += 1
                         continue

@@ -176,7 +176,12 @@ def _classify_line(stripped: str, indent: int) -> Optional[dict]:
         payload = _strip_markup(bullet_match.group("title").strip())
         title_info = _split_number(payload)
         slug = _build_slug(title_info["number"], title_info["title"])
-        is_section = indent <= 1
+        # 顶层 bullet 只有在“明确带章节编号”时才视作章节：
+        # - 避免将执行摘要下的普通要点（如“用 3-6 条要点概括...”）误识别为新章节
+        # - 保留历史模板中 "- 1.0 标题 / - 2.0 标题" 的兼容能力
+        number = title_info["number"]
+        is_major_numbered_bullet = bool(number) and number.count(".") <= 1
+        is_section = indent <= 1 and is_major_numbered_bullet
         depth = 1 if indent <= 1 else 2
         return {
             "is_section": is_section,

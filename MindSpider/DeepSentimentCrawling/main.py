@@ -25,13 +25,15 @@ class DeepSentimentCrawling:
         """初始化深度情感爬取"""
         self.keyword_manager = KeywordManager()
         self.platform_crawler = PlatformCrawler()
-        self.supported_platforms = ['xhs', 'dy', 'ks', 'bili', 'wb', 'tieba', 'zhihu', 'guba', 'xueqiu', 'jiuyangongshe']
+        self.supported_platforms = [
+            'xhs', 'dy', 'ks', 'bili', 'wb', 'tieba', 'zhihu',
+            'guba', 'xueqiu', 'jiuyangongshe', 'cailianshe'
+        ]
     
     def run_daily_crawling(self, target_date: date = None, platforms: List[str] = None, 
                           max_keywords_per_platform: int = 50, 
                           max_notes_per_platform: int = 50,
-                          login_type: str = "qrcode",
-                          manual_keywords: List[str] = None) -> Dict:
+                          login_type: str = "qrcode") -> Dict:
         """
         执行每日爬取任务
         
@@ -41,7 +43,6 @@ class DeepSentimentCrawling:
             max_keywords_per_platform: 每个平台最大关键词数量
             max_notes_per_platform: 每个平台最大爬取内容数量
             login_type: 登录方式
-            manual_keywords: 手动指定的关键词列表
         
         Returns:
             爬取结果统计
@@ -55,22 +56,19 @@ class DeepSentimentCrawling:
         print(f"🚀 开始执行 {target_date} 的深度情感爬取任务")
         print(f"目标平台: {platforms}")
         
-        keywords = []
-        if manual_keywords:
-            print(f"📝 使用手动指定的关键词: {manual_keywords}")
-            keywords = manual_keywords
-        else:
-            # 1. 获取关键词摘要
-            summary = self.keyword_manager.get_crawling_summary(target_date)
-            print(f"📊 关键词摘要: {summary}")
-            
-            if not summary['has_data']:
-                print("⚠️ 没有找到话题数据，无法进行爬取")
-                return {"success": False, "error": "没有话题数据"}
-            
-            # 2. 获取关键词（不分配，所有平台使用相同关键词）
-            print(f"\n📝 获取关键词...")
-            keywords = self.keyword_manager.get_latest_keywords(target_date, max_keywords_per_platform)
+        # 1. 获取关键词摘要
+        summary = self.keyword_manager.get_crawling_summary(target_date)
+        print(f"📊 关键词摘要: {summary}")
+        
+        if not summary['has_data']:
+            print("⚠️ 没有找到话题数据，无法进行爬取")
+            print("💡 请先运行以下命令获取今日话题数据:")
+            print("   uv run main.py --broad-topic")
+            return {"success": False, "error": "没有话题数据"}
+        
+        # 2. 获取关键词（不分配，所有平台使用相同关键词）
+        print(f"\n📝 获取关键词...")
+        keywords = self.keyword_manager.get_latest_keywords(target_date, max_keywords_per_platform)
         
         if not keywords:
             print("⚠️ 没有找到关键词，无法进行爬取")
@@ -89,7 +87,7 @@ class DeepSentimentCrawling:
         # 4. 生成最终报告
         final_report = {
             "date": target_date.isoformat(),
-            "summary": {"manual": True} if manual_keywords else summary,
+            "summary": summary,
             "crawl_results": crawl_results,
             "success": crawl_results["successful_tasks"] > 0
         }
@@ -105,8 +103,7 @@ class DeepSentimentCrawling:
     
     def run_platform_crawling(self, platform: str, target_date: date = None,
                              max_keywords: int = 50, max_notes: int = 50,
-                             login_type: str = "qrcode",
-                             manual_keywords: List[str] = None) -> Dict:
+                             login_type: str = "qrcode") -> Dict:
         """
         执行单个平台的爬取任务
         
@@ -116,7 +113,6 @@ class DeepSentimentCrawling:
             max_keywords: 最大关键词数量
             max_notes: 最大爬取内容数量
             login_type: 登录方式
-            manual_keywords: 手动指定的关键词列表
         
         Returns:
             爬取结果
@@ -129,15 +125,10 @@ class DeepSentimentCrawling:
         
         print(f"🎯 开始执行 {platform} 平台的爬取任务 ({target_date})")
         
-        keywords = []
-        if manual_keywords:
-             print(f"📝 使用手动指定的关键词: {manual_keywords}")
-             keywords = manual_keywords
-        else:
-            # 获取关键词
-            keywords = self.keyword_manager.get_keywords_for_platform(
-                platform, target_date, max_keywords
-            )
+        # 获取关键词
+        keywords = self.keyword_manager.get_keywords_for_platform(
+            platform, target_date, max_keywords
+        )
         
         if not keywords:
             print(f"⚠️ 没有找到 {platform} 平台的关键词")
@@ -183,7 +174,11 @@ class DeepSentimentCrawling:
             'bili': 'B站 - 科技、学习、游戏、动漫内容',
             'wb': '微博 - 热点新闻、明星、社会话题',
             'tieba': '百度贴吧 - 兴趣讨论、游戏、学习',
-            'zhihu': '知乎 - 知识问答、深度讨论'
+            'zhihu': '知乎 - 知识问答、深度讨论',
+            'guba': '股吧 - A股社区讨论与个股帖子',
+            'xueqiu': '雪球 - 投资社区与组合观点',
+            'jiuyangongshe': '九阳公社 - 题材研究与交易复盘',
+            'cailianshe': '财联社 - 财经资讯与快讯解读',
         }
         
         for platform, desc in platform_info.items():
@@ -207,14 +202,19 @@ def main():
     
     # 基本参数
     parser.add_argument("--date", type=str, help="目标日期 (YYYY-MM-DD)，默认为今天")
-    parser.add_argument("--platform", type=str, choices=['xhs', 'dy', 'ks', 'bili', 'wb', 'tieba', 'zhihu', 'guba', 'xueqiu', 'jiuyangongshe'], 
+    parser.add_argument("--platform", type=str, choices=[
+        'xhs', 'dy', 'ks', 'bili', 'wb', 'tieba', 'zhihu',
+        'guba', 'xueqiu', 'jiuyangongshe', 'cailianshe'
+    ], 
                        help="指定单个平台进行爬取")
     parser.add_argument("--platforms", type=str, nargs='+', 
-                       choices=['xhs', 'dy', 'ks', 'bili', 'wb', 'tieba', 'zhihu', 'guba', 'xueqiu', 'jiuyangongshe'],
+                       choices=[
+                           'xhs', 'dy', 'ks', 'bili', 'wb', 'tieba', 'zhihu',
+                           'guba', 'xueqiu', 'jiuyangongshe', 'cailianshe'
+                       ],
                        help="指定多个平台进行爬取")
     
     # 爬取参数
-    parser.add_argument("--keywords", type=str, nargs='+', help="手动指定关键词列表 (空格分隔)")
     parser.add_argument("--max-keywords", type=int, default=50, 
                        help="每个平台最大关键词数量 (默认: 50)")
     parser.add_argument("--max-notes", type=int, default=50,
@@ -263,7 +263,7 @@ def main():
         if args.platform:
             result = crawler.run_platform_crawling(
                 args.platform, target_date, args.max_keywords, 
-                args.max_notes, args.login_type, args.keywords
+                args.max_notes, args.login_type
             )
             
             if result['success']:
@@ -277,7 +277,7 @@ def main():
         platforms = args.platforms if args.platforms else None
         result = crawler.run_daily_crawling(
             target_date, platforms, args.max_keywords, 
-            args.max_notes, args.login_type, args.keywords
+            args.max_notes, args.login_type
         )
         
         if result['success']:

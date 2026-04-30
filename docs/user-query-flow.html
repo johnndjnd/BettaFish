@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BettaFish 用户查询流程图</title>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --panel: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --line: #e5e7eb;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 14px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+    h1, h2 { margin: 0 0 8px; }
+    h1 { font-size: 22px; }
+    h2 { font-size: 16px; }
+    p { margin: 0; color: var(--muted); }
+    .note {
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .anchors {
+      margin: 8px 0 0;
+      padding-left: 16px;
+      color: var(--muted);
+    }
+    .anchors li { margin: 4px 0; }
+    .anchors code { color: #1d4ed8; }
+    .mermaid {
+      overflow-x: auto;
+      padding: 8px 0;
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <section class="panel">
+      <h1>BettaFish 用户查询流程图</h1>
+      <p>简化展示：仅保留与代码一致的 3 条主路径（主页查询、统一 API、报告生成）。</p>
+      <div class="note">注：当前主页面查询是通过 iframe URL 参数触发，不是直接调用 <code>/api/search</code>。</div>
+    </section>
+
+    <section class="panel">
+      <div class="mermaid">
+flowchart LR
+  queryInput["用户输入 query (searchInput)"]
+
+  subgraph pathA["路径A：主页面查询（真实主链）"]
+    a1["performSearch()"]
+    a2["iframe src: ?query=...&auto_search=true"]
+    a3["Streamlit main() 读取 query_params"]
+    a4["execute_research()"]
+    a5["DeepSearchAgent 流水线"]
+    a6["_generate_report_structure -> _initial_search_and_summary"]
+    a7["execute_search_tool -> optimize_keywords -> _reflection_loop"]
+    a8["_generate_final_report + _save_report"]
+  end
+
+  subgraph pathB["路径B：统一 REST 查询（备用路径）"]
+    b1["POST /api/search (app.py)"]
+    b2["转发 localhost:8601|8602|8603 /api/search"]
+    b3["sidecar 校验 query/running"]
+    b4["threading.Thread(_job)"]
+    b5["_run_*_engine 同类引擎流水线"]
+    b6["GET /api/search/status 查看状态"]
+  end
+
+  subgraph pathC["路径C：报告生成（聚合产物）"]
+    c1["generateReport()"]
+    c2["POST /api/report/generate"]
+    c3["generate_report() 创建任务线程"]
+    c4["run_report_generation() + check_engines_ready()"]
+    c5["ReportAgent.load_input_files"]
+    c6["ReportAgent.generate_report"]
+    c7["renderer.render(document_ir)"]
+    c8["/api/report/stream|progress|result"]
+  end
+
+  queryInput --> a1 --> a2 --> a3 --> a4 --> a5 --> a6 --> a7 --> a8
+  queryInput --> b1 --> b2 --> b3 --> b4 --> b5 --> b6
+  queryInput --> c1 --> c2 --> c3 --> c4 --> c5 --> c6 --> c7 --> c8
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>代码锚点</h2>
+      <ul class="anchors">
+        <li><code>templates/index.html</code>：<code>performSearch()</code>、<code>generateReport()</code></li>
+        <li><code>SingleEngineApp/insight_engine_streamlit_app.py</code>：<code>main()</code>、<code>execute_research()</code></li>
+        <li><code>InsightEngine/agent.py</code>：<code>_generate_report_structure</code>、<code>_initial_search_and_summary</code>、<code>execute_search_tool</code>、<code>_reflection_loop</code>、<code>_generate_final_report</code>、<code>_save_report</code></li>
+        <li><code>InsightEngine/tools/keyword_optimizer.py</code>：<code>optimize_keywords()</code></li>
+        <li><code>app.py</code>：<code>POST /api/search</code>、<code>register_blueprint('/api/report')</code></li>
+        <li><code>SingleEngineApp/engine_api_server.py</code>：<code>/api/search</code>、<code>/api/search/status</code></li>
+        <li><code>ReportEngine/flask_interface.py</code>：<code>generate_report</code>、<code>run_report_generation</code>、<code>check_engines_ready</code></li>
+        <li><code>ReportEngine/agent.py</code>：<code>load_input_files</code>、<code>generate_report</code>、<code>renderer.render</code></li>
+      </ul>
+    </section>
+  </main>
+
+  <script type="module">
+    import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+    mermaid.initialize({ startOnLoad: true, securityLevel: "strict", flowchart: { useMaxWidth: true } });
+  </script>
+</body>
+</html>

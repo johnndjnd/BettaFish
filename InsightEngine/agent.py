@@ -6,8 +6,7 @@ Deep Search Agent主类
 import json
 import os
 import re
-from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeoutError
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Any, Dict, List, Optional, Union
 
 import numpy as np
@@ -27,19 +26,21 @@ from .nodes import (
 from .state import State
 from .tools import (
     DBResponse,
-    KeywordOptimizationResponse,
     MediaCrawlerDB,
+    QueryResult,
+    akshare_tool,
+    caption_image_url,
+    financial_sentiment_analyzer,
     keyword_optimizer,
     multilingual_sentiment_analyzer,
+    web_multimodal_search,
 )
-from .tools.akshare_tool import akshare_tool
 from .utils import format_search_results_for_prompt
 from .utils.config import Settings, settings
 
 ENABLE_CLUSTERING: bool = True  # 是否启用聚类采样
 MAX_CLUSTERED_RESULTS: int = 50  # 聚类后最大返回结果数
 RESULTS_PER_CLUSTER: int = 5  # 每个聚类返回的结果数
-KEYWORD_OPTIMIZER_HARD_TIMEOUT_SECONDS: int = 12  # 关键词优化硬超时，防止流程卡死
 
 
 class DeepSearchAgent:
@@ -198,12 +199,15 @@ class DeepSearchAgent:
         Args:
             tool_name: 工具名称，可选值：
                 - "search_hot_content": 查找热点内容
-                - "analyze_stock_sentiment": 股票舆情量化分析
                 - "search_topic_globally": 全局话题搜索
                 - "search_topic_by_date": 按日期搜索话题
                 - "get_comments_for_topic": 获取话题评论
                 - "search_topic_on_platform": 平台定向搜索
                 - "analyze_sentiment": 对查询结果进行情感分析
+                - "analyze_stock_sentiment": 金融词典情绪分析
+                - "get_stock_market_data": AKShare行情概览
+                - "web_multimodal_search": Bocha多模态检索
+                - "caption_image": 图片证据提取
             query: 搜索关键词/话题
             **kwargs: 额外参数（如start_date, end_date, platform, limit, enable_sentiment等）
                      enable_sentiment: 是否自动对搜索结果进行情感分析（默认True）
@@ -212,87 +216,7 @@ class DeepSearchAgent:
             DBResponse对象（可能包含情感分析结果）
         """
         logger.info(f"  → 执行数据库查询工具: {tool_name}")
-
-
-        # 对于股票量化分析，自动融合市场数据
-        if tool_name == "analyze_stock_sentiment":
-            # 1. 正常的舆情分析 (Opinion)
-            response = self.search_agency.analyze_stock_sentiment(stock_name_or_code=query)
-            
-            # 2. 尝试获取市场概况（实时价格、财务、新闻）
-            try:
-                # 使用 akshare_tool 获取综合市场数据
-                market_overview = akshare_tool.get_market_overview(query)
-                
-                # 只有成功获取数据且不是错误信息时才添加
-                if isinstance(market_overview, str) and not market_overview.startswith("Error"):
-                     # 由于 QueryResult 类是在 search.py 中定义的，这里我们需要构造类似的对象结构
-                     # 或者直接导入
-                     from .tools.search import QueryResult
-                     
-                     # 构造一条"市场数据"类型的特殊结果
-                     market_result = QueryResult(
-                         platform="AKShare",
-                         content_type="market_data",
-                         title_or_content=market_overview,
-                         author_nickname="System",
-                         publish_time=datetime.now(),
-                         source_table="akshare",
-                         source_keyword=query,
-                         # 可以添加 financial_sentiment 作为占位
-                         financial_sentiment={"market_mood": "Data Only", "score": 0}
-                     )
-                     
-                     # 将其插入到结果列表的最前面（作为最为确凿的事实依据）
-                     if response.results is None: response.results = []
-                     response.results.insert(0, market_result)
-                     response.results_count += 1
-                     logger.info(f"  ✅ 已融合 AKShare 市场数据到舆情报告中")
-                     
-            except Exception as e:
-                logger.warning(f"  ⚠️ 融合市场数据失败，仅返回舆情数据: {e}")
-                
-            return response
-
-        # 股票市场数据工具 (AKShare)
-        if tool_name == "get_stock_market_data":
-            # 默认获取实时行情
-            logger.info(f"  → 查询股票市场数据: {query} ({kwargs.get('data_type', 'spot')})")
-            
-            data_type = kwargs.get("data_type", "spot")
-            
-            if data_type == "history":
-                start_date = kwargs.get("start_date")
-                end_date = kwargs.get("end_date")
-                
-                # 如果未提供日期，默认查询最近365天
-                if not start_date or not end_date:
-                    end_dt = datetime.now()
-                    start_dt = end_dt - timedelta(days=365)
-                    start_date = start_dt.strftime("%Y%m%d")
-                    end_date = end_dt.strftime("%Y%m%d")
-                
-                result = akshare_tool.get_stock_daily_history(symbol=query, start_date=start_date, end_date=end_date)
-            else:
-                # spot or undefined
-                result = akshare_tool.get_stock_spot_info(symbol=query)
-                # If spot, maybe also get news?
-                if isinstance(result, dict) and "code" in result:
-                     try:
-                        news = akshare_tool.get_stock_news(result['code'])
-                        if news:
-                             news_str = "\n".join([f"- {n['title']}" for n in news[:3]])
-                             result['content'] += f"\n\n【最新新闻】\n{news_str}"
-                     except: pass
-
-            
-            count = 1 if isinstance(result, dict) else len(result)
-            return DBResponse(
-                tool_name="get_stock_market_data",
-                parameters={"symbol": query, "data_type": data_type, **kwargs},
-                results=[result] if isinstance(result, dict) else result,
-                results_count=count,
-            )
+        normalized_query = (query or "").strip()
 
         # 对于热点内容搜索，不需要关键词优化（因为不需要query参数）
         if tool_name == "search_hot_content":
@@ -324,51 +248,163 @@ class DeepSearchAgent:
                 tool_name="analyze_sentiment",
                 parameters={
                     "texts": texts if isinstance(texts, list) else [texts],
+                    "sentiment_result": sentiment_result,
                     **kwargs,
                 },
                 results=[],  # 情感分析不返回搜索结果
                 results_count=0,
-                metadata=sentiment_result,
+            )
+
+        # 轻量金融情绪分析工具（关键词词典，不依赖大模型）
+        if tool_name == "analyze_stock_sentiment":
+            text = kwargs.get("text") or normalized_query
+            result = financial_sentiment_analyzer.analyze_sentiment(text)
+            return DBResponse(
+                tool_name="analyze_stock_sentiment",
+                parameters={"query": normalized_query, "text": text, "result": result.__dict__, **kwargs},
+                results=[],
+                results_count=0,
+            )
+
+        # AKShare 市场概览
+        if tool_name == "get_stock_market_data":
+            if akshare_tool is None:
+                return DBResponse(
+                    tool_name="get_stock_market_data",
+                    parameters={**kwargs},
+                    results=[],
+                    results_count=0,
+                    error_message="akshare tool unavailable",
+                )
+            symbol = kwargs.get("symbol") or normalized_query
+            overview = akshare_tool.get_market_overview(symbol)
+            pseudo_result = QueryResult(
+                platform="akshare",
+                content_type="market_overview",
+                title_or_content=overview[:160],
+                author_nickname="AKShare",
+                url=None,
+                publish_time=datetime.now(),
+                engagement={},
+                source_keyword=symbol,
+                source_table="akshare_market_overview",
+            )
+            return DBResponse(
+                tool_name="get_stock_market_data",
+                parameters={"symbol": symbol, **kwargs},
+                results=[pseudo_result],
+                results_count=1,
+            )
+
+        # Bocha 多模态检索（可选）
+        if tool_name == "web_multimodal_search":
+            if web_multimodal_search is None:
+                return DBResponse(
+                    tool_name="web_multimodal_search",
+                    parameters={**kwargs},
+                    results=[],
+                    results_count=0,
+                    error_message="web multimodal adapter unavailable",
+                )
+            if not self.config.ENABLE_WEB_MULTIMODAL_SEARCH:
+                return DBResponse(
+                    tool_name="web_multimodal_search",
+                    parameters={**kwargs, "disabled": True},
+                    results=[],
+                    results_count=0,
+                    error_message="web multimodal search disabled by config",
+                )
+            search_query = kwargs.get("search_query") or normalized_query
+            try:
+                resp = web_multimodal_search(
+                    query=search_query,
+                    api_key=self.config.BOCHA_WEB_SEARCH_API_KEY or "",
+                    base_url=self.config.BOCHA_BASE_URL,
+                    max_webpages=int(kwargs.get("max_webpages", self.config.BOCHA_MAX_WEBPAGES)),
+                    max_images=int(kwargs.get("max_images", self.config.BOCHA_MAX_IMAGES)),
+                )
+            except Exception as e:
+                return DBResponse(
+                    tool_name="web_multimodal_search",
+                    parameters={**kwargs, "query": search_query},
+                    results=[],
+                    results_count=0,
+                    error_message=f"web multimodal search failed: {e}",
+                )
+
+            pseudo_results = []
+            for item in resp.items:
+                title = str(item.get("title") or item.get("content") or item.get("snippet") or "")[:200]
+                pseudo_results.append(
+                    QueryResult(
+                        platform=str(item.get("platform") or "bocha"),
+                        content_type=str(item.get("content_type") or "web_multimodal"),
+                        title_or_content=title,
+                        author_nickname=None,
+                        url=item.get("url"),
+                        publish_time=datetime.now(),
+                        engagement={},
+                        source_keyword=search_query,
+                        source_table="bocha_multimodal",
+                    )
+                )
+            return DBResponse(
+                tool_name="web_multimodal_search",
+                parameters={"query": search_query, **kwargs},
+                results=pseudo_results,
+                results_count=len(pseudo_results),
+            )
+
+        # 图像证据描述（可选）
+        if tool_name == "caption_image":
+            if caption_image_url is None:
+                return DBResponse(
+                    tool_name="caption_image",
+                    parameters={**kwargs},
+                    results=[],
+                    results_count=0,
+                    error_message="image caption adapter unavailable",
+                )
+            if not self.config.ENABLE_IMAGE_CAPTIONING:
+                return DBResponse(
+                    tool_name="caption_image",
+                    parameters={**kwargs, "disabled": True},
+                    results=[],
+                    results_count=0,
+                    error_message="image captioning disabled by config",
+                )
+            image_url = kwargs.get("image_url") or normalized_query
+            caption = caption_image_url(
+                image_url=image_url,
+                api_key=self.config.MEDIA_ENGINE_API_KEY or self.config.INSIGHT_ENGINE_API_KEY or "",
+                model_name=self.config.MEDIA_ENGINE_MODEL_NAME or self.config.INSIGHT_ENGINE_MODEL_NAME or "",
+                base_url=self.config.MEDIA_ENGINE_BASE_URL,
+                timeout=float(self.config.MEDIA_ENGINE_TIMEOUT_S),
+            )
+            pseudo_result = QueryResult(
+                platform="image_captioner",
+                content_type="image_evidence",
+                title_or_content=(caption or "图片识别失败或无结果")[:200],
+                author_nickname="image_captioner",
+                url=image_url,
+                publish_time=datetime.now(),
+                engagement={},
+                source_keyword=image_url,
+                source_table="image_caption",
+            )
+            return DBResponse(
+                tool_name="caption_image",
+                parameters={"image_url": image_url, "caption": caption, **kwargs},
+                results=[pseudo_result],
+                results_count=1,
             )
 
         # 对于需要搜索词的工具，使用关键词优化中间件
-        executor = ThreadPoolExecutor(max_workers=1)
-        future = executor.submit(
-            keyword_optimizer.optimize_keywords,
-            original_query=query,
-            context=f"使用{tool_name}工具进行查询",
+        optimized_response = keyword_optimizer.optimize_keywords(
+            original_query=normalized_query, context=f"使用{tool_name}工具进行查询"
         )
-        try:
-            optimized_response = future.result(
-                timeout=KEYWORD_OPTIMIZER_HARD_TIMEOUT_SECONDS
-            )
-        except FutureTimeoutError:
-            future.cancel()
-            logger.warning(
-                f"  ⚠️ 关键词优化超过 {KEYWORD_OPTIMIZER_HARD_TIMEOUT_SECONDS}s，降级使用原始查询"
-            )
-            fallback_keywords = keyword_optimizer._fallback_keyword_extraction(query)
-            optimized_response = KeywordOptimizationResponse(
-                original_query=query,
-                optimized_keywords=fallback_keywords,
-                reasoning="关键词优化超时，已降级为备用关键词提取",
-                success=False,
-                error_message="关键词优化超时，已降级为原始关键词",
-            )
-        except Exception as e:
-            logger.warning(f"  ⚠️ 关键词优化异常，降级使用原始查询: {str(e)}")
-            fallback_keywords = keyword_optimizer._fallback_keyword_extraction(query)
-            optimized_response = KeywordOptimizationResponse(
-                original_query=query,
-                optimized_keywords=fallback_keywords,
-                reasoning="关键词优化异常，已降级为备用关键词提取",
-                success=False,
-                error_message=f"关键词优化异常: {str(e)}",
-            )
-        finally:
-            executor.shutdown(wait=False, cancel_futures=True)
 
-        logger.info(f"  🔍 原始查询: '{query}'")
+        logger.info(f"  🔍 原始查询: '{normalized_query}'")
         logger.info(f"  ✨ 优化后关键词: {optimized_response.optimized_keywords}")
 
         # 使用优化后的关键词进行多次查询并整合结果
@@ -762,6 +798,21 @@ class DeepSearchAgent:
                 )
                 search_tool = "search_topic_globally"
 
+        if search_tool == "get_stock_market_data":
+            symbol = search_output.get("symbol") or search_query
+            search_kwargs["symbol"] = symbol
+            logger.info(f"  - 标的: {symbol}")
+
+        if search_tool == "web_multimodal_search":
+            search_kwargs["search_query"] = search_query
+            search_kwargs["max_webpages"] = int(search_output.get("max_webpages") or self.config.BOCHA_MAX_WEBPAGES)
+            search_kwargs["max_images"] = int(search_output.get("max_images") or self.config.BOCHA_MAX_IMAGES)
+
+        if search_tool == "caption_image":
+            image_url = search_output.get("image_url") or search_query
+            search_kwargs["image_url"] = image_url
+            logger.info(f"  - 图片URL: {image_url}")
+
         # 处理限制参数，使用配置文件中的默认值而不是agent提供的参数
         if search_tool == "search_hot_content":
             time_period = search_output.get("time_period", "week")
@@ -784,6 +835,9 @@ class DeepSearchAgent:
             else:  # search_topic_on_platform
                 limit = self.config.DEFAULT_SEARCH_TOPIC_ON_PLATFORM_LIMIT
             search_kwargs["limit"] = limit
+        elif search_tool in ["get_stock_market_data", "analyze_stock_sentiment", "web_multimodal_search", "caption_image"]:
+            # 新增工具不需要数据库limit参数
+            pass
 
         search_response = self.execute_search_tool(
             search_tool, search_query, **search_kwargs
@@ -920,6 +974,21 @@ class DeepSearchAgent:
                     )
                     search_tool = "search_topic_globally"
 
+            if search_tool == "get_stock_market_data":
+                symbol = reflection_output.get("symbol") or search_query
+                search_kwargs["symbol"] = symbol
+                logger.info(f"    标的: {symbol}")
+
+            if search_tool == "web_multimodal_search":
+                search_kwargs["search_query"] = search_query
+                search_kwargs["max_webpages"] = int(reflection_output.get("max_webpages") or self.config.BOCHA_MAX_WEBPAGES)
+                search_kwargs["max_images"] = int(reflection_output.get("max_images") or self.config.BOCHA_MAX_IMAGES)
+
+            if search_tool == "caption_image":
+                image_url = reflection_output.get("image_url") or search_query
+                search_kwargs["image_url"] = image_url
+                logger.info(f"    图片URL: {image_url}")
+
             # 处理限制参数
             if search_tool == "search_hot_content":
                 time_period = reflection_output.get("time_period", "week")
@@ -945,6 +1014,8 @@ class DeepSearchAgent:
                 else:  # search_topic_on_platform
                     limit = self.config.DEFAULT_SEARCH_TOPIC_ON_PLATFORM_LIMIT
                 search_kwargs["limit"] = limit
+            elif search_tool in ["get_stock_market_data", "analyze_stock_sentiment", "web_multimodal_search", "caption_image"]:
+                pass
 
             search_response = self.execute_search_tool(
                 search_tool, search_query, **search_kwargs
@@ -1030,11 +1101,13 @@ class DeepSearchAgent:
         # 格式化报告
         try:
             final_report = self.report_formatting_node.run(report_data)
+            format_mode = "llm"
         except Exception as e:
             logger.exception(f"LLM格式化失败，使用备用方法: {str(e)}")
             final_report = self.report_formatting_node.format_report_manually(
                 report_data, self.state.report_title
             )
+            format_mode = "manual_fallback"
 
         # 更新状态
         self.state.final_report = final_report

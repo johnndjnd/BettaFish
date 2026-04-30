@@ -31,7 +31,18 @@ from ..prompts import (
     build_chapter_user_prompt,
 )
 from ..utils.json_parser import RobustJSONParser, JSONParseError
+from ..utils.kb_retriever import retrieve_kb_context
 from .base_node import BaseNode
+
+
+def _truncate_text(text: str, max_len: int = 40000) -> str:
+    if not isinstance(text, str): return text
+    if len(text) <= max_len: return text
+    return text[:max_len] + f"\n...[内容已截断，省略了剩余 {len(text)-max_len} 个字符]"
+
+
+
+
 
 try:
     from json_repair import repair_json as _json_repair_fn
@@ -68,6 +79,7 @@ class ChapterContentError(ValueError):
         body_characters: int = 0,
         narrative_characters: int = 0,
         non_heading_blocks: int = 0,
+        reason_code: str = "content_sparse",
     ):
         """保存本次异常的正文特征，供重试与兜底策略参考。"""
         super().__init__(message)
@@ -75,6 +87,7 @@ class ChapterContentError(ValueError):
         self.body_characters: int = int(body_characters or 0)
         self.narrative_characters: int = int(narrative_characters or 0)
         self.non_heading_blocks: int = int(non_heading_blocks or 0)
+        self.reason_code: str = str(reason_code or "content_sparse")
 
 
 class ChapterValidationError(ValueError):
@@ -131,6 +144,43 @@ class ChapterGenerationNode(BaseNode):
     _PARAGRAPH_FRAGMENT_MAX_CHARS = 80
     _PARAGRAPH_FRAGMENT_NO_TERMINATOR_MAX_CHARS = 240
     _TERMINATION_PUNCTUATION = set("。！？!?；;……")
+    _SECTOR_SCORE_SECTION_INCLUDE = re.compile(r"(板块评分|全板块|行业评分|评分表|打分)")
+    _SECTOR_SCORE_SECTION_FALLBACK = re.compile(r"(交易清单|数据附录)")
+    _SECTOR_SCORE_SECTION_EXCLUDE = re.compile(r"(执行摘要|摘要|宏观|市场综述|前言|概览)")
+    # 申万一级行业（常用A股全市场板块口径）
+    _A_SHARE_SECTOR_UNIVERSE: Tuple[str, ...] = (
+        "农林牧渔",
+        "基础化工",
+        "钢铁",
+        "有色金属",
+        "电子",
+        "家用电器",
+        "食品饮料",
+        "纺织服饰",
+        "轻工制造",
+        "医药生物",
+        "公用事业",
+        "交通运输",
+        "房地产",
+        "商贸零售",
+        "社会服务",
+        "综合",
+        "建筑材料",
+        "建筑装饰",
+        "电力设备",
+        "国防军工",
+        "计算机",
+        "通信",
+        "银行",
+        "非银金融",
+        "传媒",
+        "机械设备",
+        "煤炭",
+        "石油石化",
+        "环保",
+        "美容护理",
+        "汽车",
+    )
 
     def __init__(
         self,
@@ -265,6 +315,11 @@ class ChapterGenerationNode(BaseNode):
                 self._ensure_content_density(chapter_json)
             except ChapterContentError as exc:
                 content_error = exc
+        if valid and not content_error:
+            try:
+                self._ensure_sector_scoring_completeness(chapter_json, llm_payload)
+            except ChapterContentError as exc:
+                content_error = exc
 
         error_messages: List[str] = parse_context.copy()
         if not valid and errors:
@@ -311,6 +366,33 @@ class ChapterGenerationNode(BaseNode):
         allow_swot = self._get_chapter_swot_permission(section.chapter_id, context)
         allow_pest = self._get_chapter_pest_permission(section.chapter_id, context)
 
+        # 整合专业量化知识库
+        chapter_query_elements = [section.title] + section.outline
+        kb_str = retrieve_kb_context(" ".join(chapter_query_elements), top_k=2)
+
+        section_title = (section.title or "").strip()
+        # 让最终成品更“股票分析”：在结论/策略类章节强制输出多空清单与交易计划
+        require_trade_lists = bool(
+            re.search(r"(结论|策略|交易|清单|建议|配置|仓位|风控)", section_title)
+        )
+        template_name = str(context.get("template_name") or "")
+        query_text = str(context.get("query") or "")
+        stock_report_context = bool(
+            ("个股及板块" in template_name)
+            or re.search(r"(A股|股票|板块|行业)", query_text)
+        )
+        require_all_sector_scores = bool(
+            stock_report_context
+            and self._should_require_all_sector_scores(section_title, chapter_plan)
+        )
+        if require_all_sector_scores:
+            logger.info(
+                "章节 {title} 启用全板块评分约束，reason={reason}, expected_sectors={count}",
+                title=section_title or section.chapter_id,
+                reason="title_or_plan_match",
+                count=len(self._A_SHARE_SECTOR_UNIVERSE),
+            )
+
         payload = {
             "section": {
                 "chapterId": section.chapter_id,
@@ -328,13 +410,14 @@ class ChapterGenerationNode(BaseNode):
                 # layout里包含标题/目录/hero等信息，方便章节保持统一视觉调性
                 "layout": context.get("layout"),
                 "templateOverview": context.get("template_overview", {}),
+                "quant_knowledge_base": kb_str,
             },
             "reports": {
-                "query_engine": reports.get("query_engine", ""),
-                "media_engine": reports.get("media_engine", ""),
-                "insight_engine": reports.get("insight_engine", ""),
+                "query_engine": _truncate_text(reports.get("query_engine", "")),
+                "media_engine": _truncate_text(reports.get("media_engine", "")),
+                "insight_engine": _truncate_text(reports.get("insight_engine", "")),
             },
-            "forumLogs": context.get("forum_logs", ""),
+            "forumLogs": _truncate_text(context.get("forum_logs", "")),
             "dataBundles": context.get("data_bundles", []),
             "constraints": {
                 "language": "zh-CN",
@@ -342,6 +425,12 @@ class ChapterGenerationNode(BaseNode):
                 "allowedBlocks": ALLOWED_BLOCK_TYPES,
                 "allowSwot": allow_swot,
                 "allowPest": allow_pest,
+                "requireStockFocus": True,
+                "requireTradeLists": require_trade_lists,
+                "requireAllSectorScores": require_all_sector_scores,
+                "sectorScoreRequirementReason": "title_or_plan_match" if require_all_sector_scores else "disabled",
+                "sectorScoreRange": {"min": 0, "max": 100},
+                "sectorUniverse": list(self._A_SHARE_SECTOR_UNIVERSE),
                 "styleHints": {
                     "expectWidgets": True,
                     "forceHeadingAnchors": True,
@@ -365,6 +454,170 @@ class ChapterGenerationNode(BaseNode):
                 constraints["sectionBudgets"] = chapter_plan["sections"]
                 payload["globalContext"]["sectionBudgets"] = chapter_plan["sections"]
         return payload
+
+    def _ensure_sector_scoring_completeness(
+        self,
+        chapter: Dict[str, Any],
+        llm_payload: Dict[str, Any],
+    ) -> None:
+        """
+        在要求“全板块评分”时，校验章节是否覆盖全部A股板块并输出评分表。
+        """
+        constraints = llm_payload.get("constraints", {})
+        if not isinstance(constraints, dict) or not constraints.get("requireAllSectorScores"):
+            return
+        section_meta = llm_payload.get("section", {})
+        section_title = str(section_meta.get("title") or "").strip()
+        if not self._is_sector_score_target_section(section_title):
+            logger.info(
+                "章节 {title} 跳过全板块评分校验（二次白名单未命中）",
+                title=section_title or section_meta.get("chapterId") or "unknown",
+            )
+            return
+
+        sector_universe = constraints.get("sectorUniverse") or list(self._A_SHARE_SECTOR_UNIVERSE)
+        if not isinstance(sector_universe, list) or not sector_universe:
+            return
+        sector_universe = [str(item).strip() for item in sector_universe if str(item).strip()]
+        if not sector_universe:
+            return
+
+        if not self._has_sector_score_table(chapter.get("blocks"), len(sector_universe)):
+            raise ChapterContentError(
+                "缺少A股全板块评分表，需包含“板块/看涨评分(0-100)”等字段并覆盖全部板块",
+                chapter=chapter,
+                reason_code="sector_table_missing",
+            )
+
+        all_text = self._collect_block_text(chapter.get("blocks"))
+        missing = [sector for sector in sector_universe if sector not in all_text]
+        if missing:
+            preview = "、".join(missing[:8])
+            suffix = "..." if len(missing) > 8 else ""
+            raise ChapterContentError(
+                f"A股板块评分覆盖不完整，缺少 {len(missing)} 个板块：{preview}{suffix}",
+                chapter=chapter,
+                reason_code="sector_coverage_missing",
+            )
+
+    def _should_require_all_sector_scores(
+        self,
+        section_title: str,
+        chapter_plan: Dict[str, Any],
+    ) -> bool:
+        """仅在明确要求板块评分表的章节启用全板块覆盖约束。"""
+        title = (section_title or "").strip()
+        if not title:
+            return False
+        if self._SECTOR_SCORE_SECTION_EXCLUDE.search(title):
+            return False
+        if self._SECTOR_SCORE_SECTION_INCLUDE.search(title):
+            return True
+        if self._SECTOR_SCORE_SECTION_FALLBACK.search(title):
+            emphasis = str((chapter_plan or {}).get("emphasis") or "")
+            return bool(re.search(r"(评分|打分|全板块|覆盖)", emphasis))
+        return False
+
+    def _is_sector_score_target_section(self, section_title: str) -> bool:
+        """二次校验：防止上游误判导致摘要类章节被强制评分表。"""
+        title = (section_title or "").strip()
+        if not title:
+            return False
+        if self._SECTOR_SCORE_SECTION_EXCLUDE.search(title):
+            return False
+        return bool(
+            self._SECTOR_SCORE_SECTION_INCLUDE.search(title)
+            or self._SECTOR_SCORE_SECTION_FALLBACK.search(title)
+        )
+
+    def _collect_block_text(self, node: Any) -> str:
+        """递归收集章节文本，用于检查板块名称覆盖率。"""
+        if node is None:
+            return ""
+        if isinstance(node, str):
+            return node
+        if isinstance(node, list):
+            return "\n".join(self._collect_block_text(item) for item in node)
+        if not isinstance(node, dict):
+            return str(node)
+
+        block_type = node.get("type")
+        if block_type == "paragraph":
+            inlines = node.get("inlines")
+            if isinstance(inlines, list):
+                return "".join(
+                    str(run.get("text", "")) for run in inlines if isinstance(run, dict)
+                )
+            return str(node.get("text", ""))
+        if block_type in {"callout", "blockquote", "engineQuote"}:
+            return self._collect_block_text(node.get("blocks"))
+        if block_type == "list":
+            return self._collect_block_text(node.get("items"))
+        if block_type == "table":
+            rows = node.get("rows") if isinstance(node.get("rows"), list) else []
+            fragments: List[str] = []
+            for row in rows:
+                if not isinstance(row, dict):
+                    continue
+                cells = row.get("cells") if isinstance(row.get("cells"), list) else []
+                for cell in cells:
+                    if not isinstance(cell, dict):
+                        continue
+                    fragments.append(self._collect_block_text(cell.get("blocks")))
+            return "\n".join(fragments)
+        nested = node.get("blocks")
+        if isinstance(nested, list):
+            return self._collect_block_text(nested)
+        return self._extract_block_text(node)
+
+    def _has_sector_score_table(self, blocks: Any, expected_rows: int) -> bool:
+        """
+        检测是否存在“板块+评分”风格的表格，且行数足够覆盖全部板块。
+        """
+        if not isinstance(blocks, list):
+            return False
+        for block in blocks:
+            if not isinstance(block, dict):
+                continue
+            block_type = block.get("type")
+            if block_type in {"callout", "blockquote", "engineQuote"}:
+                if self._has_sector_score_table(block.get("blocks"), expected_rows):
+                    return True
+                continue
+            if block_type == "list":
+                items = block.get("items")
+                if isinstance(items, list):
+                    for item in items:
+                        if self._has_sector_score_table(item, expected_rows):
+                            return True
+                continue
+            if block_type != "table":
+                continue
+
+            rows = block.get("rows")
+            if not isinstance(rows, list) or len(rows) < expected_rows:
+                continue
+            header_cells = self._extract_table_row_texts(rows[0] if rows else {})
+            header_line = "|".join(header_cells)
+            has_sector_col = ("板块" in header_line) or ("行业" in header_line)
+            has_score_col = ("评分" in header_line) or ("分数" in header_line) or ("看涨" in header_line)
+            if has_sector_col and has_score_col:
+                return True
+        return False
+
+    def _extract_table_row_texts(self, row: Any) -> List[str]:
+        """提取表格行各单元格文本。"""
+        if not isinstance(row, dict):
+            return []
+        cells = row.get("cells")
+        if not isinstance(cells, list):
+            return []
+        texts: List[str] = []
+        for cell in cells:
+            if not isinstance(cell, dict):
+                continue
+            texts.append(self._collect_block_text(cell.get("blocks")).strip())
+        return texts
 
     def _get_chapter_swot_permission(self, chapter_id: str, context: Dict[str, Any]) -> bool:
         """
@@ -1033,6 +1286,100 @@ class ChapterGenerationNode(BaseNode):
             # 在合并前先过滤掉所有非字典类型的 block
             filtered_blocks = [b for b in blocks if isinstance(b, dict)]
             chapter["blocks"] = self._merge_fragment_sequences(filtered_blocks)
+            self._strip_instruction_echo_blocks(chapter)
+
+    def _strip_instruction_echo_blocks(self, chapter: Dict[str, Any]) -> None:
+        """
+        移除 LLM 把“写作约束/系统提示”扩写成的读者可见块，避免成品报告像提示词复述。
+
+        典型来源：模板执行摘要中的“目标/约束”条目被扩成独立大章。
+        """
+        self._strip_instruction_echo_heading_ranges(chapter)
+        self._strip_instruction_echo_top_callouts(chapter)
+
+    _INSTRUCTION_HEADING_RES: Tuple[re.Pattern[str], ...] = (
+        re.compile(r"约束[:：].*严禁编造", re.I),
+        re.compile(r"本报告目标", re.I),
+        re.compile(r"^.{0,16}约束[:：]", re.I),
+        re.compile(r"OUTPUT\s+JSON\s+SCHEMA", re.I),
+        re.compile(r"CHAPTER\s+JSON\s+SCHEMA", re.I),
+        re.compile(r"章节装配工厂", re.I),
+        re.compile(r"你是Report\s*Engine", re.I),
+    )
+
+    def _heading_text_is_instruction_echo(self, text: str) -> bool:
+        t = (text or "").strip()
+        if not t:
+            return False
+        return any(p.search(t) for p in self._INSTRUCTION_HEADING_RES)
+
+    def _strip_instruction_echo_heading_ranges(self, chapter: Dict[str, Any]) -> None:
+        blocks = chapter.get("blocks")
+        if not isinstance(blocks, list) or not blocks:
+            return
+
+        remove_idx: Set[int] = set()
+        n = len(blocks)
+        i = 0
+        while i < n:
+            block = blocks[i]
+            if not isinstance(block, dict) or block.get("type") != "heading":
+                i += 1
+                continue
+            text = block.get("text")
+            if not isinstance(text, str) or not self._heading_text_is_instruction_echo(text):
+                i += 1
+                continue
+
+            level = block.get("level")
+            try:
+                cur_level = int(level) if level is not None else 2
+            except (TypeError, ValueError):
+                cur_level = 2
+
+            j = i + 1
+            while j < n:
+                nb = blocks[j]
+                if isinstance(nb, dict) and nb.get("type") == "heading":
+                    nl = nb.get("level")
+                    try:
+                        next_level = int(nl) if nl is not None else 2
+                    except (TypeError, ValueError):
+                        next_level = 2
+                    if next_level <= cur_level:
+                        break
+                j += 1
+            for k in range(i, j):
+                remove_idx.add(k)
+            i = j
+
+        if remove_idx:
+            chapter["blocks"] = [b for idx, b in enumerate(blocks) if idx not in remove_idx]
+
+    def _callout_is_meta_instruction(self, block: Dict[str, Any]) -> bool:
+        title = block.get("title")
+        title_s = title.strip() if isinstance(title, str) else ""
+        if title_s and any(
+            x in title_s
+            for x in ("报告目标与约束", "目标与约束重申", "写作规范", "系统提示", "反幻觉")
+        ):
+            return True
+        blob = title_s + self._extract_block_text(block)
+        if "严禁编造" in blob and "价格" in blob and "财务" in blob:
+            return True
+        if "OUTPUT JSON SCHEMA" in blob or "CHAPTER JSON SCHEMA" in blob:
+            return True
+        return False
+
+    def _strip_instruction_echo_top_callouts(self, chapter: Dict[str, Any]) -> None:
+        blocks = chapter.get("blocks")
+        if not isinstance(blocks, list) or not blocks:
+            return
+        chapter["blocks"] = [
+            b
+            for b in blocks
+            if not (isinstance(b, dict) and b.get("type") == "callout" and self._callout_is_meta_instruction(b))
+        ]
 
     def _ensure_content_density(self, chapter: Dict[str, Any]):
         """
@@ -1055,6 +1402,7 @@ class ChapterGenerationNode(BaseNode):
                 body_characters=0,
                 narrative_characters=0,
                 non_heading_blocks=0,
+                reason_code="content_sparse",
             )
 
         non_heading_blocks = [
@@ -1078,6 +1426,7 @@ class ChapterGenerationNode(BaseNode):
                 body_characters=body_characters,
                 narrative_characters=narrative_characters,
                 non_heading_blocks=valid_block_count,
+                reason_code="content_sparse",
             )
 
     def _count_body_characters(self, blocks: Any) -> int:

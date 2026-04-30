@@ -3,7 +3,7 @@ Prompt模块
 定义Deep Search Agent各个阶段使用的系统提示词
 """
 
-from .prompts import (
+from .prompts_finance import (
     SYSTEM_PROMPT_REPORT_STRUCTURE,
     SYSTEM_PROMPT_FIRST_SEARCH,
     SYSTEM_PROMPT_FIRST_SUMMARY,

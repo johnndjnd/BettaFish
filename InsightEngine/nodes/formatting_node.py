@@ -15,8 +15,6 @@ from ..utils.text_processing import (
 )
 
 
-
-
 class ReportFormattingNode(BaseNode):
     """格式化最终报告的节点"""
     

@@ -21,6 +21,32 @@ from .sentiment_analyzer import (
     multilingual_sentiment_analyzer,
     analyze_sentiment
 )
+try:
+    from .akshare_tool import AKShareTool, akshare_tool
+except Exception:  # pragma: no cover
+    AKShareTool = None  # type: ignore
+    akshare_tool = None  # type: ignore
+from .financial_sentiment import (
+    FinancialSentimentAnalyzer,
+    FinancialSentimentResult,
+    financial_sentiment_analyzer,
+)
+try:
+    from .web_multimodal_search import (
+        WebMultimodalSearchResult,
+        web_multimodal_search,
+    )
+except Exception:  # pragma: no cover
+    WebMultimodalSearchResult = None  # type: ignore
+    web_multimodal_search = None  # type: ignore
+try:
+    from .image_captioner import caption_image_url
+except Exception:  # pragma: no cover
+    caption_image_url = None  # type: ignore
+from .backtest_validation_tool import (
+    BacktestResult,
+    validate_event_prediction_with_backtest,
+)
 
 __all__ = [
     "MediaCrawlerDB",
@@ -34,5 +60,15 @@ __all__ = [
     "SentimentResult",
     "BatchSentimentResult",
     "multilingual_sentiment_analyzer",
-    "analyze_sentiment"
+    "analyze_sentiment",
+    "AKShareTool",
+    "akshare_tool",
+    "FinancialSentimentAnalyzer",
+    "FinancialSentimentResult",
+    "financial_sentiment_analyzer",
+    "WebMultimodalSearchResult",
+    "web_multimodal_search",
+    "caption_image_url",
+    "BacktestResult",
+    "validate_event_prediction_with_backtest",
 ]

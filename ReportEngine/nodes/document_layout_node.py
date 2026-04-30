@@ -18,6 +18,14 @@ from ..utils.json_parser import RobustJSONParser, JSONParseError
 from .base_node import BaseNode
 
 
+def _truncate_text(text: str, max_len: int = 40000) -> str:
+    if not isinstance(text, str): return text
+    if len(text) <= max_len: return text
+    return text[:max_len] + f"\n...[内容已截断，省略了剩余 {len(text)-max_len} 个字符]"
+
+
+
+
 class DocumentLayoutNode(BaseNode):
     """
     负责生成全局标题、目录与Hero设计。
@@ -70,8 +78,8 @@ class DocumentLayoutNode(BaseNode):
                 "title": sections[0].title if sections else "",
                 "chapters": [section.to_dict() for section in sections],
             },
-            "reports": reports,
-            "forumLogs": forum_logs,
+            "reports": {k: _truncate_text(v, 40000) for k, v in reports.items()},
+            "forumLogs": _truncate_text(forum_logs, 40000),
         }
 
         user_message = build_document_layout_prompt(payload)
@@ -81,7 +89,16 @@ class DocumentLayoutNode(BaseNode):
             temperature=0.3,
             top_p=0.9,
         )
-        design = self._parse_response(response)
+        if not response or not str(response).strip():
+            logger.warning("文档设计阶段LLM返回空响应，使用降级布局方案")
+            return self._build_fallback_design(query, sections)
+
+        try:
+            design = self._parse_response(response)
+        except ValueError as exc:
+            logger.warning(f"文档设计解析失败，使用降级布局方案: {exc}")
+            return self._build_fallback_design(query, sections)
+
         logger.info("文档标题/目录设计已生成")
         return design
 
@@ -203,6 +220,40 @@ class DocumentLayoutNode(BaseNode):
             cleaned_plan.append(entry)
 
         return cleaned_plan
+
+    def _build_fallback_design(self, query: str, sections: List[TemplateSection]) -> Dict[str, Any]:
+        """当LLM空响应或JSON解析失败时，返回可渲染的保底布局。"""
+        toc_plan: List[Dict[str, Any]] = []
+        for idx, section in enumerate(sections):
+            title = section.title or section.raw_title or f"第{idx + 1}部分"
+            chapter_id = section.chapter_id or f"S{idx + 1}"
+            toc_plan.append(
+                {
+                    "chapterId": chapter_id,
+                    "display": title,
+                    "description": "",
+                    "depth": section.depth if isinstance(section.depth, int) else 1,
+                    "order": section.order if isinstance(section.order, int) else idx + 1,
+                }
+            )
+
+        safe_query = (query or "").strip()
+        title = f"{safe_query} - 综合分析报告" if safe_query else "综合分析报告"
+        subtitle = "基于多引擎协同结果自动生成"
+
+        return {
+            "title": title,
+            "subtitle": subtitle,
+            "tagline": "模板化降级布局（LLM结构化输出不可用）",
+            "tocTitle": "目录",
+            "tocPlan": toc_plan,
+            "hero": {
+                "headline": title,
+                "summary": subtitle,
+            },
+            "themeTokens": {},
+            "layoutNotes": ["文档布局节点触发降级方案，目录沿用模板章节结构。"],
+        }
 
 
 __all__ = ["DocumentLayoutNode"]

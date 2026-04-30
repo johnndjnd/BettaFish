@@ -30,13 +30,20 @@ class PlatformCrawler:
     def __init__(self):
         """初始化平台爬虫管理器"""
         self.mediacrawler_path = Path(__file__).parent / "MediaCrawler"
-        self.supported_platforms = ['xhs', 'dy', 'ks', 'bili', 'wb', 'tieba', 'zhihu', 'guba', 'xueqiu', 'jiuyangongshe']
+        self.supported_platforms = [
+            'xhs', 'dy', 'ks', 'bili', 'wb', 'tieba', 'zhihu',
+            'guba', 'xueqiu', 'jiuyangongshe', 'cailianshe'
+        ]
         self.crawl_stats = {}
         
-        # 确保MediaCrawler目录存在
-        if not self.mediacrawler_path.exists():
-            raise FileNotFoundError(f"MediaCrawler目录不存在: {self.mediacrawler_path}")
-        
+        # 确保MediaCrawler子模块已初始化
+        db_config_path = self.mediacrawler_path / "config" / "db_config.py"
+        if not self.mediacrawler_path.exists() or not db_config_path.exists():
+            logger.error("MediaCrawler子模块未初始化或不完整")
+            logger.error("请在项目根目录运行以下命令初始化子模块:")
+            logger.error("   git submodule update --init --recursive")
+            raise FileNotFoundError("MediaCrawler子模块未初始化，请先运行: git submodule update --init --recursive")
+
         logger.info(f"初始化平台爬虫管理器，MediaCrawler路径: {self.mediacrawler_path}")
     
     def configure_mediacrawler_db(self):
@@ -57,7 +64,7 @@ class PlatformCrawler:
             pg_password = config.settings.DB_PASSWORD if is_postgresql else "bettafish"
             pg_user = config.settings.DB_USER if is_postgresql else "bettafish"
             pg_host = config.settings.DB_HOST if is_postgresql else "127.0.0.1"
-            pg_port = config.settings.DB_PORT if is_postgresql else 5432
+            pg_port = config.settings.DB_PORT if is_postgresql else 5444
             pg_db_name = config.settings.DB_NAME if is_postgresql else "bettafish"
             
             # 替换数据库配置 - 使用MindSpider的数据库配置
@@ -107,19 +114,34 @@ sqlite_db_config = {{
     "db_path": SQLITE_DB_PATH
 }}
 
-# postgresql config - 使用MindSpider的数据库配置（如果DB_DIALECT是postgresql）或环境变量
-POSTGRESQL_DB_PWD = os.getenv("POSTGRESQL_DB_PWD", "{pg_password}")
-POSTGRESQL_DB_USER = os.getenv("POSTGRESQL_DB_USER", "{pg_user}")
-POSTGRESQL_DB_HOST = os.getenv("POSTGRESQL_DB_HOST", "{pg_host}")
-POSTGRESQL_DB_PORT = os.getenv("POSTGRESQL_DB_PORT", "{pg_port}")
-POSTGRESQL_DB_NAME = os.getenv("POSTGRESQL_DB_NAME", "{pg_db_name}")
+# mongodb config
+MONGODB_HOST = os.getenv("MONGODB_HOST", "localhost")
+MONGODB_PORT = os.getenv("MONGODB_PORT", 27017)
+MONGODB_USER = os.getenv("MONGODB_USER", "")
+MONGODB_PWD = os.getenv("MONGODB_PWD", "")
+MONGODB_DB_NAME = os.getenv("MONGODB_DB_NAME", "media_crawler")
 
-postgresql_db_config = {{
-    "user": POSTGRESQL_DB_USER,
-    "password": POSTGRESQL_DB_PWD,
-    "host": POSTGRESQL_DB_HOST,
-    "port": POSTGRESQL_DB_PORT,
-    "db_name": POSTGRESQL_DB_NAME,
+mongodb_config = {{
+    "host": MONGODB_HOST,
+    "port": int(MONGODB_PORT),
+    "user": MONGODB_USER,
+    "password": MONGODB_PWD,
+    "db_name": MONGODB_DB_NAME,
+}}
+
+# postgres config - 使用MindSpider的数据库配置（如果DB_DIALECT是postgresql）或环境变量
+POSTGRES_DB_PWD = os.getenv("POSTGRES_DB_PWD", "{pg_password}")
+POSTGRES_DB_USER = os.getenv("POSTGRES_DB_USER", "{pg_user}")
+POSTGRES_DB_HOST = os.getenv("POSTGRES_DB_HOST", "{pg_host}")
+POSTGRES_DB_PORT = os.getenv("POSTGRES_DB_PORT", "{pg_port}")
+POSTGRES_DB_NAME = os.getenv("POSTGRES_DB_NAME", "{pg_db_name}")
+
+postgres_db_config = {{
+    "user": POSTGRES_DB_USER,
+    "password": POSTGRES_DB_PWD,
+    "host": POSTGRES_DB_HOST,
+    "port": POSTGRES_DB_PORT,
+    "db_name": POSTGRES_DB_NAME,
 }}
 
 '''
@@ -130,37 +152,12 @@ postgresql_db_config = {{
             
             db_type = "PostgreSQL" if is_postgresql else "MySQL"
             logger.info(f"已配置MediaCrawler使用MindSpider {db_type}数据库")
-            
-            # 初始化数据库表结构
-            crawler_db_type = "postgresql" if is_postgresql else "mysql"
-            self._initialize_database_schema(crawler_db_type)
-            
             return True
             
         except Exception as e:
             logger.exception(f"配置MediaCrawler数据库失败: {e}")
             return False
-
-    def _initialize_database_schema(self, db_type: str):
-        """初始化MediaCrawler数据库表结构"""
-        try:
-            cmd = [
-                sys.executable, "main.py",
-                "--init_db", db_type
-            ]
-            logger.info(f"初始化数据库表结构: {' '.join(cmd)}")
-            subprocess.run(
-                cmd,
-                cwd=self.mediacrawler_path,
-                timeout=300,  # 5分钟超时
-                check=True
-            )
-            logger.info("数据库表结构初始化成功")
-        except subprocess.CalledProcessError as e:
-            logger.warning(f"数据库表结构初始化失败 (非致命错误): {e}")
-        except Exception as e:
-            logger.warning(f"数据库表结构初始化异常: {e}")
-
+    
     def create_base_config(self, platform: str, keywords: List[str], 
                           crawler_type: str = "search", max_notes: int = 50) -> bool:
         """
@@ -179,8 +176,8 @@ postgresql_db_config = {{
             # 判断数据库类型，确定 SAVE_DATA_OPTION
             db_dialect = (config.settings.DB_DIALECT or "mysql").lower()
             is_postgresql = db_dialect in ("postgresql", "postgres")
-            save_data_option = "postgresql" if is_postgresql else "db"
-            
+            save_data_option = "postgres" if is_postgresql else "db"
+
             base_config_path = self.mediacrawler_path / "config" / "base_config.py"
             
             # 将关键词列表转换为逗号分隔的字符串
@@ -191,24 +188,42 @@ postgresql_db_config = {{
                 content = f.read()
             
             # 修改关键配置项
+            # skip_until_paren: 当原始行是多行赋值（以"("结尾）被替换为单行后，
+            # 需要跳过后续续行直到遇到配对的")"
             lines = content.split('\n')
             new_lines = []
-            
+            skip_until_paren = False
+
             for line in lines:
+                # 跳过多行赋值的续行
+                if skip_until_paren:
+                    if line.strip() == ')':
+                        skip_until_paren = False
+                    continue
+
+                replaced = None
                 if line.startswith('PLATFORM = '):
-                    new_lines.append(f'PLATFORM = "{platform}"  # 平台，xhs | dy | ks | bili | wb | tieba | zhihu')
+                    replaced = f'PLATFORM = "{platform}"  # 平台，xhs | dy | ks | bili | wb | tieba | zhihu | guba | xueqiu | jiuyangongshe | cailianshe'
                 elif line.startswith('KEYWORDS = '):
-                    new_lines.append(f'KEYWORDS = "{keywords_str}"  # 关键词搜索配置，以英文逗号分隔')
+                    replaced = f'KEYWORDS = "{keywords_str}"  # 关键词搜索配置，以英文逗号分隔'
                 elif line.startswith('CRAWLER_TYPE = '):
-                    new_lines.append(f'CRAWLER_TYPE = "{crawler_type}"  # 爬取类型，search(关键词搜索) | detail(帖子详情)| creator(创作者主页数据)')
+                    replaced = f'CRAWLER_TYPE = "{crawler_type}"  # 爬取类型，search(关键词搜索) | detail(帖子详情)| creator(创作者主页数据)'
                 elif line.startswith('SAVE_DATA_OPTION = '):
-                    new_lines.append(f'SAVE_DATA_OPTION = "{save_data_option}"  # csv or db or json or sqlite or postgresql')
+                    replaced = f'SAVE_DATA_OPTION = "{save_data_option}"  # csv or db or json or sqlite or postgres'
                 elif line.startswith('CRAWLER_MAX_NOTES_COUNT = '):
-                    new_lines.append(f'CRAWLER_MAX_NOTES_COUNT = {max_notes}')
+                    replaced = f'CRAWLER_MAX_NOTES_COUNT = {max_notes}'
                 elif line.startswith('ENABLE_GET_COMMENTS = '):
-                    new_lines.append('ENABLE_GET_COMMENTS = True')
+                    replaced = 'ENABLE_GET_COMMENTS = True'
                 elif line.startswith('CRAWLER_MAX_COMMENTS_COUNT_SINGLENOTES = '):
-                    new_lines.append('CRAWLER_MAX_COMMENTS_COUNT_SINGLENOTES = 20')
+                    replaced = 'CRAWLER_MAX_COMMENTS_COUNT_SINGLENOTES = 20'
+                elif line.startswith('HEADLESS = '):
+                    replaced = 'HEADLESS = True'
+
+                if replaced is not None:
+                    new_lines.append(replaced)
+                    # 若原始行是多行赋值开头（以"("结尾），跳过后续续行
+                    if line.rstrip().endswith('('):
+                        skip_until_paren = True
                 else:
                     new_lines.append(line)
             
@@ -261,47 +276,29 @@ postgresql_db_config = {{
             # 判断数据库类型，确定 save_data_option
             db_dialect = (config.settings.DB_DIALECT or "mysql").lower()
             is_postgresql = db_dialect in ("postgresql", "postgres")
-            save_data_option = "postgresql" if is_postgresql else "db"
-            
+            save_data_option = "postgres" if is_postgresql else "db"
+
             # 构建命令
             cmd = [
                 sys.executable, "main.py",
                 "--platform", platform,
                 "--lt", login_type,
                 "--type", "search",
-                "--save_data_option", save_data_option
+                "--save_data_option", save_data_option,
+                "--headless", "false"
             ]
             
             logger.info(f"执行命令: {' '.join(cmd)}")
             
             # 切换到MediaCrawler目录并执行
-            process = subprocess.Popen(
+            result = subprocess.run(
                 cmd,
                 cwd=self.mediacrawler_path,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                bufsize=1, errors='replace'
+                timeout=3600  # 60分钟超时
             )
             
-            output_lines = []
-            
-            # 实时捕获日志输出(为让用户立刻看扫码链接)
-            for line in process.stdout:
-                print(line, end='', flush=True)
-                output_lines.append(line.rstrip())
-                
-            process.wait(timeout=3600)
-            process.returncode = process.returncode
-
             end_time = datetime.now()
             duration = (end_time - start_time).total_seconds()
-            
-            # 记录执行日志
-            error_lines = [] # 已合并到stdout
-            
-            # 提取统计信息
-            parsed_stats = self._parse_crawl_output(output_lines, error_lines)
             
             # 创建统计信息
             crawl_stats = {
@@ -310,20 +307,20 @@ postgresql_db_config = {{
                 "duration_seconds": duration,
                 "start_time": start_time.isoformat(),
                 "end_time": end_time.isoformat(),
-                "return_code": process.returncode,
-                "success": process.returncode == 0,
-                "notes_count": parsed_stats.get("notes_count", 0),
-                "comments_count": parsed_stats.get("comments_count", 0),
-                "errors_count": parsed_stats.get("errors_count", 0)
+                "return_code": result.returncode,
+                "success": result.returncode == 0,
+                "notes_count": 0,
+                "comments_count": 0,
+                "errors_count": 0
             }
             
             # 保存统计信息
             self.crawl_stats[platform] = crawl_stats
             
-            if process.returncode == 0:
+            if result.returncode == 0:
                 logger.info(f"✅ {platform} 爬取完成，耗时: {duration:.1f}秒")
             else:
-                logger.error(f"❌ {platform} 爬取失败，返回码: {process.returncode}")
+                logger.error(f"❌ {platform} 爬取失败，返回码: {result.returncode}")
             
             return crawl_stats
             
@@ -343,33 +340,15 @@ postgresql_db_config = {{
             "login_required": False
         }
         
-        # 合并 stdout 和 stderr 进行解析，因为日志可能输出到 stderr
-        all_lines = output_lines + error_lines
-        
         # 解析输出行
-        for line in all_lines:
-            if "条笔记" in line or "条内容" in line or "Found" in line:
+        for line in output_lines:
+            if "条笔记" in line or "条内容" in line:
                 try:
+                    # 提取数字
                     import re
-                    # 优先匹配 "Found X items"
-                    found_match = re.search(r"Found\s+(\d+)\s+items", line)
-                    if found_match:
-                         stats["notes_count"] += int(found_match.group(1))
-                         continue
-
-                    # 匹配 "X 条笔记" 或 "X 条内容"
-                    notes_match = re.search(r"(\d+)\s*条[笔记|内容]", line)
-                    if notes_match:
-                        stats["notes_count"] = int(notes_match.group(1))
-                        continue
-
-                    # 回退到旧逻辑 (虽然不严谨)
-                    if "条笔记" in line or "条内容" in line:
-                         numbers = re.findall(r'\d+', line)
-                         if numbers:
-                             # 假设最后一个数字是数量 (往往前面的数字是日期时间)
-                             # 但这也很危险，最好不要依赖
-                             pass 
+                    numbers = re.findall(r'\d+', line)
+                    if numbers:
+                        stats["notes_count"] = int(numbers[0])
                 except:
                     pass
             elif "条评论" in line:
@@ -461,7 +440,7 @@ postgresql_db_config = {{
                             total_stats["keyword_results"][keyword] = {}
                         total_stats["keyword_results"][keyword][platform] = result
                     
-                    logger.info(f"   ✅ 成功: {notes_count} 条内容, {comments_count} 条评论")
+                    logger.info(f"   ✅ 爬取成功")
                 else:
                     total_stats["failed_tasks"] += len(keywords)
                     total_stats["platform_summary"][platform]["failed_keywords"] = len(keywords)
@@ -493,15 +472,12 @@ postgresql_db_config = {{
         finish_message += f"\n   成功: {total_stats['successful_tasks']}"
         finish_message += f"\n   失败: {total_stats['failed_tasks']}"
         finish_message += f"\n   成功率: {total_stats['successful_tasks']/total_stats['total_tasks']*100:.1f}%"
-        finish_message += f"\n   总内容: {total_stats['total_notes']} 条"
-        finish_message += f"\n   总评论: {total_stats['total_comments']} 条"
         logger.info(finish_message)
         
-        platform_summary_message = f"\n� 各平台统计:"
+        platform_summary_message = f"\n📈 各平台统计:"
         for platform, stats in total_stats["platform_summary"].items():
             success_rate = stats["successful_keywords"] / len(keywords) * 100 if keywords else 0
-            platform_summary_message += f"\n   {platform}: {stats['successful_keywords']}/{len(keywords)} 关键词成功 ({success_rate:.1f}%), "
-            platform_summary_message += f"{stats['total_notes']} 条内容"
+            platform_summary_message += f"\n   {platform}: {stats['successful_keywords']}/{len(keywords)} 关键词成功 ({success_rate:.1f}%)"
         logger.info(platform_summary_message)
         
         return total_stats

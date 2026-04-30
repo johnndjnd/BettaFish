@@ -11,6 +11,7 @@ from .search import (
     ModalCardResult,
     BochaResponse,
     AnspireResponse,
+    bocha_response_to_search_result_dicts,
     print_response_summary
 )
 
@@ -22,5 +23,6 @@ __all__ = [
     "ModalCardResult",
     "BochaResponse",
     "AnspireResponse",
+    "bocha_response_to_search_result_dicts",
     "print_response_summary"
 ]

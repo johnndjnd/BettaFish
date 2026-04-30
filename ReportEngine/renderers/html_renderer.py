@@ -1205,6 +1205,8 @@ class HTMLRenderer:
         # 检测并跳过包含文档元数据 JSON 的段落
         if self._is_metadata_paragraph(inlines_data):
             return ""
+        if self._is_prompt_artifact_paragraph(inlines_data):
+            return ""
         
         # 仅包含单个display公式时直接渲染为块，避免<p>内嵌<div>
         if len(inlines_data) == 1:
@@ -1236,6 +1238,33 @@ class HTMLRenderer:
         # 检测典型的元数据键
         metadata_indicators = ['"xrefs"', '"widgets"', '"footnotes"', '"metadata"', '"sectionBudgets"']
         return any(indicator in text for indicator in metadata_indicators)
+
+    def _is_prompt_artifact_paragraph(self, inlines: List[Any]) -> bool:
+        """
+        跳过误写入正文的系统/Schema 复述（LLM 偶发把提示词当段落输出）。
+        """
+        if not inlines:
+            return False
+        parts: List[str] = []
+        for run in inlines:
+            if isinstance(run, dict):
+                tv = run.get("text")
+                parts.append(tv if isinstance(tv, str) else ("" if tv is None else str(tv)))
+            else:
+                parts.append(str(run))
+        blob = "\n".join(parts).strip()
+        if len(blob) < 40:
+            return False
+        needles = (
+            "CHAPTER JSON SCHEMA",
+            "OUTPUT JSON SCHEMA",
+            "你是Report Engine",
+            "章节装配工厂",
+            "可执行JSON契约",
+            "IR版本",
+            "<CHAPTER JSON SCHEMA>",
+        )
+        return any(n in blob for n in needles)
 
     def _render_standalone_math_inline(self, run: Dict[str, Any] | str) -> str | None:
         """当段落只包含单个display公式时，转为math-block避免破坏行内布局"""
@@ -5380,7 +5409,7 @@ function normalizeColorToken(color) {
   const trimmed = color.trim();
   if (!trimmed) return null;
   // 支持 var(--token, fallback) 形式，优先解析fallback
-  const varWithFallback = trimmed.match(/^var\(\s*--[^,)+]+,\s*([^)]+)\)/i);
+  const varWithFallback = trimmed.match(/^var\\(\\s*--[^,)+]+,\\s*([^)]+)\\)/i);
   if (varWithFallback && varWithFallback[1]) {
     const fallback = varWithFallback[1].trim();
     const normalizedFallback = normalizeColorToken(fallback);
@@ -5411,7 +5440,7 @@ function hexToRgb(color) {
 
 function parseRgbString(color) {
   if (typeof color !== 'string') return null;
-  const match = color.match(/rgba?\s*\(([^)]+)\)/i);
+  const match = color.match(/rgba?\\s*\\(([^)]+)\\)/i);
   if (!match) return null;
   const parts = match[1].split(',').map(p => parseFloat(p.trim())).filter(v => !Number.isNaN(v));
   if (parts.length < 3) return null;
@@ -5425,7 +5454,7 @@ function alphaFromColor(color) {
   if (raw.toLowerCase() === 'transparent') return 0;
 
   const extractAlpha = (source) => {
-    const match = source.match(/rgba?\s*\(([^)]+)\)/i);
+    const match = source.match(/rgba?\\s*\\(([^)]+)\\)/i);
     if (!match) return null;
     const parts = match[1].split(',').map(p => p.trim());
     if (source.toLowerCase().startsWith('rgba') && parts.length >= 2) {
@@ -5852,7 +5881,7 @@ function renderWordCloudFallback(canvas, items, reason) {
       const meta = document.createElement('small');
       meta.textContent = item.weight >= 0 && item.weight <= 1.5
         ? `${(item.weight * 100).toFixed(0)}%`
-        : item.weight.toFixed(1).replace(/\.0+$/, '').replace(/0+$/, '').replace(/\.$/, '');
+        : item.weight.toFixed(1).replace(/\\.0+$/, '').replace(/0+$/, '').replace(/\\.$/, '');
       badge.appendChild(meta);
     }
     return badge;

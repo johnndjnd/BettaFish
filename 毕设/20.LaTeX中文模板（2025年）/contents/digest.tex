@@ -1,0 +1,8 @@
+% !TEX root = ../main.tex
+
+\begin{digest}
+This work builds a multimodal stock analysis assistant with a clear engineering goal: reduce manual effort in collecting event evidence and turn scattered information into a checkable report.
+\par The implemented pipeline contains three stages. First, a two-step crawler (hot-topic detection and keyword-driven deep crawling) collects evidence from news and social platforms. Second, multiple agents split the analysis task into retrieval, organization, scoring, and synthesis. Third, a report engine outputs structured sections with evidence references and risk notes. Market-side data is connected through AkShare, including real-time quotes, historical K-line data, and MA/RSI/MACD indicators.
+\par By the mid-term checkpoint, the full loop is already runnable. Real tests reveal three recurring issues: anti-bot policies causing unstable collection, noisy user-generated text reducing signal quality, and increased token cost in long-context agent calls. The system currently addresses these issues with throttled requests, multi-source fallback, semantic deduplication, and cache reuse.
+\par The next stage is centered on measurable evaluation rather than feature expansion only. Planned metrics include directional accuracy, sentiment-market consistency, and robustness under different market conditions. This project is therefore positioned as a working and extensible prototype, not a finished trading model.
+\end{digest}

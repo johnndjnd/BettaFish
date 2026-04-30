@@ -86,6 +86,100 @@ class BochaResponse:
     images: List[ImageResult] = field(default_factory=list)
     modal_cards: List[ModalCardResult] = field(default_factory=list)
 
+
+def bocha_response_to_search_result_dicts(
+    response: BochaResponse,
+    max_webpages: int = 10,
+    max_images: int = 8,
+) -> List[Dict[str, Any]]:
+    """
+    将 Bocha 多模态响应转为 Agent 使用的 search_results 列表，供 LLM 做文本侧融合。
+
+    此前 Agent 仅使用网页 snippet，导致图片、模态卡（如股票行情卡）、引擎 AI 摘要被丢弃。
+    这里按「摘要 -> 模态卡 -> 图片 -> 追问 -> 网页」顺序组织，便于研报式写作引用。
+    """
+    items: List[Dict[str, Any]] = []
+
+    if response.answer and str(response.answer).strip():
+        ans = str(response.answer).strip()
+        items.append({
+            "title": "[搜索引擎-AI综合摘要]",
+            "url": "",
+            "content": ans,
+            "score": None,
+            "raw_content": ans,
+            "published_date": None,
+            "modality": "answer",
+        })
+
+    for card in response.modal_cards:
+        try:
+            card_text = json.dumps(card.content, ensure_ascii=False, indent=2)
+        except Exception:
+            card_text = str(card.content)
+        items.append({
+            "title": f"[结构化模态卡-{card.card_type}]",
+            "url": "",
+            "content": f"类型: {card.card_type}\n数据:\n{card_text}",
+            "score": None,
+            "raw_content": card_text,
+            "published_date": None,
+            "modality": "modal_card",
+        })
+
+    for i, img in enumerate(response.images[:max_images]):
+        parts = [
+            f"图片标题: {img.name or 'N/A'}",
+            f"图片直链: {img.content_url or ''}",
+        ]
+        if img.host_page_url:
+            parts.append(f"来源页面: {img.host_page_url}")
+        if img.thumbnail_url:
+            parts.append(f"缩略图: {img.thumbnail_url}")
+        desc = "\n".join(parts)
+        items.append({
+            "title": f"[多模态-图片 {i + 1}]",
+            "url": img.host_page_url or img.content_url or "",
+            "content": desc,
+            "score": None,
+            "raw_content": desc,
+            "published_date": None,
+            "modality": "image",
+        })
+
+    if response.follow_ups:
+        fu_lines = []
+        for x in response.follow_ups[:12]:
+            if isinstance(x, list):
+                fu_lines.extend(str(s) for s in x)
+            else:
+                fu_lines.append(str(x))
+        fu = "\n".join(f"- {line}" for line in fu_lines if line)
+        if fu.strip():
+            items.append({
+                "title": "[搜索引擎-建议追问]",
+                "url": "",
+                "content": fu,
+                "score": None,
+                "raw_content": fu,
+                "published_date": None,
+                "modality": "follow_up",
+            })
+
+    for result in response.webpages[:max_webpages]:
+        items.append({
+            "title": result.name,
+            "url": result.url,
+            "content": result.snippet,
+            "score": None,
+            "raw_content": result.snippet,
+            "published_date": result.date_last_crawled,
+            "modality": "webpage",
+        })
+
+    return items
+
+
 @dataclass
 class AnspireResponse:
     """封装 Anspire API 的完整返回结果，以便在工具间传递"""

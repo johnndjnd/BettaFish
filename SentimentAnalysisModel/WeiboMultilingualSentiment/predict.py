@@ -2,6 +2,17 @@ import torch
 from transformers import AutoTokenizer, AutoModelForSequenceClassification, pipeline
 import re
 
+
+def load_tokenizer_safely(model_path_or_name):
+    """Use mistral regex fix when available, with backward compatibility."""
+    try:
+        return AutoTokenizer.from_pretrained(
+            model_path_or_name, fix_mistral_regex=True
+        )
+    except TypeError:
+        return AutoTokenizer.from_pretrained(model_path_or_name)
+
+
 def preprocess_text(text):
     """简单的文本预处理，适用于多语言文本"""
     return text
@@ -18,12 +29,12 @@ def main():
         import os
         if os.path.exists(local_model_path):
             print("从本地加载模型...")
-            tokenizer = AutoTokenizer.from_pretrained(local_model_path)
+            tokenizer = load_tokenizer_safely(local_model_path)
             model = AutoModelForSequenceClassification.from_pretrained(local_model_path)
         else:
             print("首次使用，正在下载模型到本地...")
             # 下载并保存到本地
-            tokenizer = AutoTokenizer.from_pretrained(model_name)
+            tokenizer = load_tokenizer_safely(model_name)
             model = AutoModelForSequenceClassification.from_pretrained(model_name)
             
             # 保存到本地
@@ -161,7 +172,7 @@ def show_multilingual_demo(tokenizer, model, device, sentiment_map):
     
     print("\n=== 示例结束 ===")
     
-    '''
+    r'''
     正在加载多语言情感分析模型...
 从本地加载模型...
 模型加载成功! 使用设备: cuda

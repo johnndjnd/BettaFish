@@ -23,6 +23,7 @@ from loguru import logger
 import importlib
 from pathlib import Path
 from MindSpider.main import MindSpider
+from utils.db_healthcheck import run_startup_db_healthcheck
 
 # 导入ReportEngine
 try:
@@ -34,7 +35,7 @@ except ImportError as e:
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = 'Dedicated-to-creating-a-concise-and-versatile-public-opinion-analysis-platform'
-socketio = SocketIO(app, cors_allowed_origins="*")
+socketio = SocketIO(app, cors_allowed_origins="*", async_mode="threading")
 
 # eventlet 在客户端主动断开时偶尔会抛出 ConnectionAbortedError，这里做一次防御性包裹，
 # 避免无意义的堆栈污染日志（仅在 eventlet 可用时启用）。
@@ -497,9 +498,9 @@ forum_monitor_thread.start()
 
 # 全局变量存储进程信息
 processes = {
-    'insight': {'process': None, 'port': 8501, 'status': 'stopped', 'output': [], 'log_file': None, 'healthcheck_started_at': None},
-    'media': {'process': None, 'port': 8502, 'status': 'stopped', 'output': [], 'log_file': None, 'healthcheck_started_at': None},
-    'query': {'process': None, 'port': 8503, 'status': 'stopped', 'output': [], 'log_file': None, 'healthcheck_started_at': None},
+    'insight': {'process': None, 'api_process': None, 'port': 8501, 'api_port': 8601, 'status': 'stopped', 'output': [], 'log_file': None, 'healthcheck_started_at': None},
+    'media': {'process': None, 'api_process': None, 'port': 8502, 'api_port': 8602, 'status': 'stopped', 'output': [], 'log_file': None, 'healthcheck_started_at': None},
+    'query': {'process': None, 'api_process': None, 'port': 8503, 'api_port': 8603, 'status': 'stopped', 'output': [], 'log_file': None, 'healthcheck_started_at': None},
     'forum': {'process': None, 'port': None, 'status': 'stopped', 'output': [], 'log_file': None}  # 启动后标记为 running
 }
 
@@ -508,6 +509,9 @@ STREAMLIT_SCRIPTS = {
     'media': 'SingleEngineApp/media_engine_streamlit_app.py',
     'query': 'SingleEngineApp/query_engine_streamlit_app.py'
 }
+
+ENGINE_API_SCRIPT = 'SingleEngineApp/engine_api_server.py'
+ENGINE_API_PORTS = {'insight': 8601, 'media': 8602, 'query': 8603}
 
 def _log_shutdown_step(message: str):
     """统一记录关机步骤，便于排查。"""
@@ -522,6 +526,10 @@ def _describe_running_children():
         if proc is not None and proc.poll() is None:
             port_desc = f", port={info.get('port')}" if info.get('port') else ""
             running.append(f"{name}(pid={proc.pid}{port_desc})")
+        api_proc = info.get('api_process')
+        if api_proc is not None and api_proc.poll() is None:
+            api_port_desc = f", api_port={info.get('api_port')}" if info.get('api_port') else ""
+            running.append(f"{name}_api(pid={api_proc.pid}{api_port_desc})")
     return running
 
 # 输出队列
@@ -686,6 +694,7 @@ def start_streamlit_app(app_name, script_path, port):
         )
         
         processes[app_name]['process'] = process
+        processes[app_name]['api_process'] = None
         processes[app_name]['status'] = 'starting'
         processes[app_name]['output'] = []
         processes[app_name]['healthcheck_started_at'] = time.time()
@@ -697,6 +706,34 @@ def start_streamlit_app(app_name, script_path, port):
             daemon=True
         )
         output_thread.start()
+
+        # 启动引擎 API sidecar（供 /api/search 统一调用）
+        api_port = ENGINE_API_PORTS.get(app_name)
+        if api_port:
+            api_cmd = [
+                sys.executable, ENGINE_API_SCRIPT,
+                '--engine', app_name,
+                '--port', str(api_port),
+            ]
+            api_process = subprocess.Popen(
+                api_cmd,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                bufsize=0,
+                universal_newlines=False,
+                cwd=os.getcwd(),
+                env=env,
+                encoding=None,
+                creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == 'win32' else 0
+            )
+            processes[app_name]['api_process'] = api_process
+
+            api_output_thread = threading.Thread(
+                target=read_process_output,
+                args=(api_process, app_name),
+                daemon=True
+            )
+            api_output_thread.start()
         
         return True, f"{app_name} 应用启动中..."
         
@@ -709,29 +746,46 @@ def stop_streamlit_app(app_name):
     """停止Streamlit应用"""
     try:
         process = processes[app_name]['process']
-        if process is None:
+        api_process = processes[app_name].get('api_process')
+        if process is None and api_process is None:
             _log_shutdown_step(f"{app_name} 未运行，跳过停止")
             return False, "应用未运行"
         
-        try:
-            pid = process.pid
-        except Exception:
-            pid = 'unknown'
+        if process is not None:
+            try:
+                pid = process.pid
+            except Exception:
+                pid = 'unknown'
 
-        _log_shutdown_step(f"正在停止 {app_name} (pid={pid})")
-        process.terminate()
-        
-        # 等待进程结束
-        try:
-            process.wait(timeout=5)
-            _log_shutdown_step(f"{app_name} 退出完成，returncode={process.returncode}")
-        except subprocess.TimeoutExpired:
-            _log_shutdown_step(f"{app_name} 终止超时，尝试强制结束 (pid={pid})")
-            process.kill()
-            process.wait()
-            _log_shutdown_step(f"{app_name} 已强制结束，returncode={process.returncode}")
+            _log_shutdown_step(f"正在停止 {app_name} (pid={pid})")
+            process.terminate()
+            
+            # 等待进程结束
+            try:
+                process.wait(timeout=5)
+                _log_shutdown_step(f"{app_name} 退出完成，returncode={process.returncode}")
+            except subprocess.TimeoutExpired:
+                _log_shutdown_step(f"{app_name} 终止超时，尝试强制结束 (pid={pid})")
+                process.kill()
+                process.wait()
+                _log_shutdown_step(f"{app_name} 已强制结束，returncode={process.returncode}")
+
+        if api_process is not None:
+            try:
+                api_pid = api_process.pid
+            except Exception:
+                api_pid = 'unknown'
+            _log_shutdown_step(f"正在停止 {app_name}_api (pid={api_pid})")
+            api_process.terminate()
+            try:
+                api_process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                _log_shutdown_step(f"{app_name}_api 终止超时，尝试强制结束 (pid={api_pid})")
+                api_process.kill()
+                api_process.wait()
         
         processes[app_name]['process'] = None
+        processes[app_name]['api_process'] = None
         processes[app_name]['status'] = 'stopped'
         processes[app_name]['healthcheck_started_at'] = None
         
@@ -1163,19 +1217,22 @@ def search():
     
     # 检查哪些应用正在运行
     check_app_status()
-    running_apps = [name for name, info in processes.items() if info['status'] == 'running']
+    running_apps = [
+        name for name in ['insight', 'media', 'query']
+        if processes.get(name, {}).get('status') == 'running'
+    ]
     
     if not running_apps:
         return jsonify({'success': False, 'message': '没有运行中的应用'})
     
     # 向运行中的应用发送搜索请求
     results = {}
-    api_ports = {'insight': 8501, 'media': 8502, 'query': 8503}
+    api_ports = ENGINE_API_PORTS
     
     for app_name in running_apps:
         try:
             api_port = api_ports[app_name]
-            # 调用Streamlit应用的API端点
+            # 调用引擎 sidecar API 端点（避免直接请求 Streamlit 导致 403）
             response = requests.post(
                 f"http://localhost:{api_port}/api/search",
                 json={'query': query},
@@ -1184,7 +1241,10 @@ def search():
             if response.status_code == 200:
                 results[app_name] = response.json()
             else:
-                results[app_name] = {'success': False, 'message': 'API调用失败'}
+                results[app_name] = {
+                    'success': False,
+                    'message': f'API调用失败 (HTTP {response.status_code})',
+                }
         except Exception as e:
             results[app_name] = {'success': False, 'message': str(e)}
     
@@ -1335,6 +1395,7 @@ if __name__ == '__main__':
     from config import settings
     HOST = settings.HOST
     PORT = settings.PORT
+    run_startup_db_healthcheck(source="app.py")
     
     logger.info("等待配置确认，系统将在前端指令后启动组件...")
     logger.info(f"Flask服务器已启动，访问地址: http://{HOST}:{PORT}")

@@ -22,6 +22,7 @@ from .state import State
 from .tools import TavilyNewsAgency, TavilyResponse
 from .utils import Settings, format_search_results_for_prompt
 from loguru import logger
+from utils.retry_helper import is_llm_billing_or_quota_error
 
 class DeepSearchAgent:
     """Deep Search Agent主类"""
@@ -318,82 +319,90 @@ class DeepSearchAgent:
                 "paragraph_latest_state": paragraph.research.latest_summary
             }
             
-            # 生成反思搜索查询
-            reflection_output = self.reflection_node.run(reflection_input)
-            search_query = reflection_output["search_query"]
-            search_tool = reflection_output.get("search_tool", "basic_search_news")  # 默认工具
-            reasoning = reflection_output["reasoning"]
-            
-            logger.info(f"    反思查询: {search_query}")
-            logger.info(f"    选择的工具: {search_tool}")
-            logger.info(f"    反思推理: {reasoning}")
-            
-            # 执行反思搜索
-            # 处理search_news_by_date的特殊参数
-            search_kwargs = {}
-            if search_tool == "search_news_by_date":
-                start_date = reflection_output.get("start_date")
-                end_date = reflection_output.get("end_date")
+            try:
+                # 生成反思搜索查询
+                reflection_output = self.reflection_node.run(reflection_input)
+                search_query = reflection_output["search_query"]
+                search_tool = reflection_output.get("search_tool", "basic_search_news")  # 默认工具
+                reasoning = reflection_output["reasoning"]
                 
-                if start_date and end_date:
-                    # 验证日期格式
-                    if self._validate_date_format(start_date) and self._validate_date_format(end_date):
-                        search_kwargs["start_date"] = start_date
-                        search_kwargs["end_date"] = end_date
-                        logger.info(f"    时间范围: {start_date} 到 {end_date}")
+                logger.info(f"    反思查询: {search_query}")
+                logger.info(f"    选择的工具: {search_tool}")
+                logger.info(f"    反思推理: {reasoning}")
+                
+                # 执行反思搜索
+                # 处理search_news_by_date的特殊参数
+                search_kwargs = {}
+                if search_tool == "search_news_by_date":
+                    start_date = reflection_output.get("start_date")
+                    end_date = reflection_output.get("end_date")
+                    
+                    if start_date and end_date:
+                        # 验证日期格式
+                        if self._validate_date_format(start_date) and self._validate_date_format(end_date):
+                            search_kwargs["start_date"] = start_date
+                            search_kwargs["end_date"] = end_date
+                            logger.info(f"    时间范围: {start_date} 到 {end_date}")
+                        else:
+                            logger.info(f"    ⚠️  日期格式错误（应为YYYY-MM-DD），改用基础搜索")
+                            logger.info(f"        提供的日期: start_date={start_date}, end_date={end_date}")
+                            search_tool = "basic_search_news"
                     else:
-                        logger.info(f"    ⚠️  日期格式错误（应为YYYY-MM-DD），改用基础搜索")
-                        logger.info(f"        提供的日期: start_date={start_date}, end_date={end_date}")
+                        logger.info(f"    ⚠️  search_news_by_date工具缺少时间参数，改用基础搜索")
                         search_tool = "basic_search_news"
+                
+                search_response = self.execute_search_tool(search_tool, search_query, **search_kwargs)
+                
+                # 转换为兼容格式
+                search_results = []
+                if search_response and search_response.results:
+                    # 每种搜索工具都有其特定的结果数量，这里取前10个作为上限
+                    max_results = min(len(search_response.results), 10)
+                    for result in search_response.results[:max_results]:
+                        search_results.append({
+                            'title': result.title,
+                            'url': result.url,
+                            'content': result.content,
+                            'score': result.score,
+                            'raw_content': result.raw_content,
+                            'published_date': result.published_date
+                        })
+                
+                if search_results:
+                    logger.info(f"    找到 {len(search_results)} 个反思搜索结果")
+                    for j, result in enumerate(search_results, 1):
+                        date_info = f" (发布于: {result.get('published_date', 'N/A')})" if result.get('published_date') else ""
+                        logger.info(f"      {j}. {result['title'][:50]}...{date_info}")
                 else:
-                    logger.info(f"    ⚠️  search_news_by_date工具缺少时间参数，改用基础搜索")
-                    search_tool = "basic_search_news"
-            
-            search_response = self.execute_search_tool(search_tool, search_query, **search_kwargs)
-            
-            # 转换为兼容格式
-            search_results = []
-            if search_response and search_response.results:
-                # 每种搜索工具都有其特定的结果数量，这里取前10个作为上限
-                max_results = min(len(search_response.results), 10)
-                for result in search_response.results[:max_results]:
-                    search_results.append({
-                        'title': result.title,
-                        'url': result.url,
-                        'content': result.content,
-                        'score': result.score,
-                        'raw_content': result.raw_content,
-                        'published_date': result.published_date
-                    })
-            
-            if search_results:
-                logger.info(f"    找到 {len(search_results)} 个反思搜索结果")
-                for j, result in enumerate(search_results, 1):
-                    date_info = f" (发布于: {result.get('published_date', 'N/A')})" if result.get('published_date') else ""
-                    logger.info(f"      {j}. {result['title'][:50]}...{date_info}")
-            else:
-                logger.info("    未找到反思搜索结果")
-            
-            # 更新搜索历史
-            paragraph.research.add_search_results(search_query, search_results)
-            
-            # 生成反思总结
-            reflection_summary_input = {
-                "title": paragraph.title,
-                "content": paragraph.content,
-                "search_query": search_query,
-                "search_results": format_search_results_for_prompt(
-                    search_results, self.config.SEARCH_CONTENT_MAX_LENGTH
-                ),
-                "paragraph_latest_state": paragraph.research.latest_summary
-            }
-            
-            # 更新状态
-            self.state = self.reflection_summary_node.mutate_state(
-                reflection_summary_input, self.state, paragraph_index
-            )
-            
-            logger.info(f"    反思 {reflection_i + 1} 完成")
+                    logger.info("    未找到反思搜索结果")
+                
+                # 更新搜索历史
+                paragraph.research.add_search_results(search_query, search_results)
+                
+                # 生成反思总结
+                reflection_summary_input = {
+                    "title": paragraph.title,
+                    "content": paragraph.content,
+                    "search_query": search_query,
+                    "search_results": format_search_results_for_prompt(
+                        search_results, self.config.SEARCH_CONTENT_MAX_LENGTH
+                    ),
+                    "paragraph_latest_state": paragraph.research.latest_summary
+                }
+                
+                # 更新状态
+                self.state = self.reflection_summary_node.mutate_state(
+                    reflection_summary_input, self.state, paragraph_index
+                )
+                
+                logger.info(f"    反思 {reflection_i + 1} 完成")
+            except Exception as e:
+                if is_llm_billing_or_quota_error(e):
+                    logger.warning(
+                        f"LLM 不可用（余额/鉴权/配额），跳过本段及后续反思，保留已有总结: {e}"
+                    )
+                    break
+                raise
     
     def _generate_final_report(self) -> str:
         """生成最终报告"""

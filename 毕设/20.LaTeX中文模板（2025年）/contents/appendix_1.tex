@@ -1,0 +1,53 @@
+% !TEX root = ../main.tex
+
+\appchapter{符号与标记}\label{chap:symbol}
+\addcontentsline{toc}{chapter}{附\quad 录}  
+
+为便于阅读正文中涉及的算法流程、金融指标与系统模块，本附录给出本文常用符号、缩略语与关键术语说明。
+
+\section{常用缩略语}
+\begin{table}[!htbp]
+  \centering
+  \caption{常用缩略语说明}
+  \label{tab:abbrev}
+  \begin{tabular}{lll}
+    \toprule
+    缩略语 & 英文全称 & 含义 \\
+    \midrule
+    AI & Artificial Intelligence & 人工智能 \\
+    LLM & Large Language Model & 大语言模型 \\
+    MA & Moving Average & 移动平均线指标 \\
+    RSI & Relative Strength Index & 相对强弱指标 \\
+    MACD & Moving Average Convergence Divergence & 平滑异同移动平均指标 \\
+    API & Application Programming Interface & 应用程序编程接口 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{评测相关术语}
+\begin{table}[!htbp]
+  \centering
+  \caption{评测术语与口径说明}
+  \label{tab:metrics_terms}
+  \begin{tabular}{p{0.24\textwidth}p{0.70\textwidth}}
+    \toprule
+    术语 & 说明 \\
+    \midrule
+    方向预测准确率 & 系统对未来阶段价格方向或板块方向判断与参考标签一致的比例，用于衡量结论方向有效性。 \\
+    情绪-走势一致性 & 舆情情绪评分与后续市场走势在同一时间窗口内的一致程度，用于衡量情绪量化结果的解释价值。 \\
+    市场环境表现差异 & 在震荡、上行、下行等不同市场状态下系统指标波动情况，用于衡量泛化与稳健性。 \\
+    证据可追溯性 & 报告结论是否能回溯至对应新闻、社交讨论或行情依据，用于衡量可解释性。 \\
+    Token 成本 & 多智能体调用过程中模型输入输出消耗量及其对应开销，用于衡量系统运行经济性。 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{系统模块命名约定}
+\begin{enumerate}
+  \item 采集模块：负责热点提取、关键词扩展与多平台数据抓取。
+  \item 分析模块：负责舆情理解、行情特征整合与风险信号提取。
+  \item 协同模块：负责多 Agent 的任务编排、中间状态共享与结果合议。
+  \item 渲染模块：负责将分析结果组织为结构化报告并完成前端展示。
+\end{enumerate}
+
+上述术语和命名在全文中保持一致，用于降低跨章节阅读歧义并支持实验复现。

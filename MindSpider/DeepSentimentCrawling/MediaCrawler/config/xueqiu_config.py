@@ -1,23 +1,12 @@
 # -*- coding: utf-8 -*-
+
 # 雪球平台配置
 
-# 每天爬取帖子数量控制
-MAX_NOTES_PER_DAY = 20
+# 指定帖子 URL 列表（detail 模式）
+XUEQIU_SPECIFIED_URL_LIST = []
 
-# 指定雪球股票代码列表 (如: SH600519)
-# 格式参考: https://xueqiu.com/S/SH600519
-XUEQIU_SYMBOL_LIST = [
-    "SH600519", # 贵州茅台
-    "SZ000001", # 平安银行
-]
+# 指定创作者 URL 列表（creator 模式）
+XUEQIU_CREATOR_URL_LIST = []
 
-# 搜索模式
-# time: 按最新排序
-# alpha: 按热度/相关性
-XUEQIU_SEARCH_MODE = "time" 
-
-# 单个帖子最大爬取评论数
-CRAWLER_MAX_COMMENTS_COUNT_SINGLENOTES = 50
-
-# 是否爬取用户信息
-XUEQIU_CRAWLER_CREATOR = False
+# 搜索每页抓取数量（DOM 模式近似值）
+XUEQIU_SEARCH_PAGE_SIZE = 20

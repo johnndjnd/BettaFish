@@ -102,6 +102,18 @@ class Settings(BaseSettings):
     MAX_PARAGRAPHS: int = Field(6, description="最大段落数")
     SEARCH_TIMEOUT: int = Field(240, description="单次搜索请求超时")
     MAX_CONTENT_LENGTH: int = Field(500000, description="搜索最大内容长度")
+
+    # ================== 多模态融合（网络） ====================
+    ENABLE_WEB_MULTIMODAL_SEARCH: bool = Field(
+        False,
+        description="InsightEngine 是否在本地舆情+市场数据之外，额外调用 Bocha 网络多模态搜索（图片/模态卡/网页摘要）作为证据源",
+    )
+    WEB_MULTIMODAL_MAX_WEBPAGES: int = Field(6, description="Bocha 网络多模态：最多注入的网页条数")
+    WEB_MULTIMODAL_MAX_IMAGES: int = Field(4, description="Bocha 网络多模态：最多注入的图片条数")
+    ENABLE_IMAGE_CAPTIONING: bool = Field(
+        False,
+        description="若可用视觉模型，是否对注入的图片链接进行caption（把视觉信息转为文本证据）",
+    )
     
     model_config = ConfigDict(
         env_file=ENV_FILE,

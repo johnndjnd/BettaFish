@@ -19,8 +19,15 @@ from .nodes import (
     ReportFormattingNode
 )
 from .state import State
-from .tools import BochaMultimodalSearch, BochaResponse, AnspireAISearch, AnspireResponse
+from .tools import (
+    BochaMultimodalSearch,
+    BochaResponse,
+    AnspireAISearch,
+    AnspireResponse,
+    bocha_response_to_search_result_dicts,
+)
 from .utils import settings, Settings, format_search_results_for_prompt
+from utils.retry_helper import is_llm_billing_or_quota_error
 
 
 class DeepSearchAgent:
@@ -129,7 +136,30 @@ class DeepSearchAgent:
         else:
             logger.info(f"  ⚠️  未知的搜索工具: {tool_name}，使用默认综合搜索")
             return self.search_agency.comprehensive_search(query)
-    
+
+    def _build_search_results_from_response(self, search_response: Any) -> List[Dict[str, Any]]:
+        """
+        将搜索引擎响应转为段落总结用的 search_results。
+        Bocha：融合 AI 摘要、模态卡（含股票/汇率等结构化卡）、图片 URL 与网页摘要。
+        其它（如 Anspire）：仅网页列表。
+        """
+        if isinstance(search_response, BochaResponse):
+            return bocha_response_to_search_result_dicts(search_response, max_webpages=10)
+
+        search_results: List[Dict[str, Any]] = []
+        if search_response and getattr(search_response, "webpages", None):
+            max_results = min(len(search_response.webpages), 10)
+            for result in search_response.webpages[:max_results]:
+                search_results.append({
+                    "title": result.name,
+                    "url": result.url,
+                    "content": result.snippet,
+                    "score": None,
+                    "raw_content": result.snippet,
+                    "published_date": result.date_last_crawled,
+                })
+        return search_results
+
     def research(self, query: str, save_report: bool = True) -> str:
         """
         执行深度研究
@@ -237,21 +267,8 @@ class DeepSearchAgent:
             search_kwargs["max_results"] = 10
         
         search_response = self.execute_search_tool(search_tool, search_query, **search_kwargs)
-        
-        # 转换为兼容格式
-        search_results = []
-        if search_response and search_response.webpages:
-            # 每种搜索工具都有其特定的结果数量，这里取前10个作为上限
-            max_results = min(len(search_response.webpages), 10)
-            for result in search_response.webpages[:max_results]:
-                search_results.append({
-                    'title': result.name,
-                    'url': result.url,
-                    'content': result.snippet,
-                    'score': None,  # Bocha API不提供score
-                    'raw_content': result.snippet,
-                    'published_date': result.date_last_crawled  # 使用爬取日期
-                })
+
+        search_results = self._build_search_results_from_response(search_response)
         
         if search_results:
             _message = f"  - 找到 {len(search_results)} 个搜索结果" 
@@ -302,74 +319,69 @@ class DeepSearchAgent:
                 "paragraph_latest_state": paragraph.research.latest_summary
             }
             
-            # 生成反思搜索查询
-            reflection_output = self.reflection_node.run(reflection_input)
-            search_query = reflection_output["search_query"]
-            search_tool = reflection_output.get("search_tool", "comprehensive_search")  # 默认工具
-            reasoning = reflection_output["reasoning"]
-            
-            logger.info(f"    反思查询: {search_query}")
-            logger.info(f"    选择的工具: {search_tool}")
-            logger.info(f"    反思推理: {reasoning}")
-            
-            # 执行反思搜索
-            # 处理特殊参数
-            search_kwargs = {}
-            if search_tool in ["comprehensive_search", "web_search_only"]:
-                # 这些工具支持max_results参数
-                search_kwargs["max_results"] = 10
-            
-            search_response = self.execute_search_tool(search_tool, search_query, **search_kwargs)
-            
-            # 转换为兼容格式
-            search_results = []
-            if search_response and search_response.webpages:
-                # 每种搜索工具都有其特定的结果数量，这里取前10个作为上限
-                max_results = min(len(search_response.webpages), 10)
-                for result in search_response.webpages[:max_results]:
-                    search_results.append({
-                        'title': result.name,
-                        'url': result.url,
-                        'content': result.snippet,
-                        'score': None,  # Bocha API不提供score
-                        'raw_content': result.snippet,
-                        'published_date': result.date_last_crawled
-                    })
-            
-            if search_results:
-                _message = f"    找到 {len(search_results)} 个反思搜索结果"
-                for j, result in enumerate(search_results, 1):
-                    date_info = f" (发布于: {result.get('published_date', 'N/A')})" if result.get('published_date') else ""
-                    _message += f"\n      {j}. {result['title'][:50]}...{date_info}"
-                logger.info(_message)
-            else:
-                logger.info("    未找到反思搜索结果")
-            
-            # 更新搜索历史
-            paragraph.research.add_search_results(
-                search_query,
-                search_results,
-                search_tool=search_tool,
-                paragraph_title=paragraph.title,
-            )
-            
-            # 生成反思总结
-            reflection_summary_input = {
-                "title": paragraph.title,
-                "content": paragraph.content,
-                "search_query": search_query,
-                "search_results": format_search_results_for_prompt(
-                    search_results, self.config.SEARCH_CONTENT_MAX_LENGTH
-                ),
-                "paragraph_latest_state": paragraph.research.latest_summary
-            }
-            
-            # 更新状态
-            self.state = self.reflection_summary_node.mutate_state(
-                reflection_summary_input, self.state, paragraph_index
-            )
-            
-            logger.info(f"    反思 {reflection_i + 1} 完成")
+            try:
+                # 生成反思搜索查询
+                reflection_output = self.reflection_node.run(reflection_input)
+                search_query = reflection_output["search_query"]
+                search_tool = reflection_output.get("search_tool", "comprehensive_search")  # 默认工具
+                reasoning = reflection_output["reasoning"]
+                
+                logger.info(f"    反思查询: {search_query}")
+                logger.info(f"    选择的工具: {search_tool}")
+                logger.info(f"    反思推理: {reasoning}")
+                
+                # 执行反思搜索
+                # 处理特殊参数
+                search_kwargs = {}
+                if search_tool in ["comprehensive_search", "web_search_only"]:
+                    # 这些工具支持max_results参数
+                    search_kwargs["max_results"] = 10
+                
+                search_response = self.execute_search_tool(search_tool, search_query, **search_kwargs)
+
+                search_results = self._build_search_results_from_response(search_response)
+                
+                if search_results:
+                    _message = f"    找到 {len(search_results)} 个反思搜索结果"
+                    for j, result in enumerate(search_results, 1):
+                        date_info = f" (发布于: {result.get('published_date', 'N/A')})" if result.get('published_date') else ""
+                        _message += f"\n      {j}. {result['title'][:50]}...{date_info}"
+                    logger.info(_message)
+                else:
+                    logger.info("    未找到反思搜索结果")
+                
+                # 更新搜索历史
+                paragraph.research.add_search_results(
+                    search_query,
+                    search_results,
+                    search_tool=search_tool,
+                    paragraph_title=paragraph.title,
+                )
+                
+                # 生成反思总结
+                reflection_summary_input = {
+                    "title": paragraph.title,
+                    "content": paragraph.content,
+                    "search_query": search_query,
+                    "search_results": format_search_results_for_prompt(
+                        search_results, self.config.SEARCH_CONTENT_MAX_LENGTH
+                    ),
+                    "paragraph_latest_state": paragraph.research.latest_summary
+                }
+                
+                # 更新状态
+                self.state = self.reflection_summary_node.mutate_state(
+                    reflection_summary_input, self.state, paragraph_index
+                )
+                
+                logger.info(f"    反思 {reflection_i + 1} 完成")
+            except Exception as e:
+                if is_llm_billing_or_quota_error(e):
+                    logger.warning(
+                        f"LLM 不可用（余额/鉴权/配额），跳过本段及后续反思，保留已有总结: {e}"
+                    )
+                    break
+                raise
     
     def _generate_final_report(self) -> str:
         """生成最终报告"""

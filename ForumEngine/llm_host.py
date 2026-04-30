@@ -9,6 +9,7 @@ import os
 from typing import List, Dict, Any, Optional
 from datetime import datetime
 import re
+from urllib.parse import urlsplit, urlunsplit
 
 # 添加项目根目录到Python路径以导入config
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -43,7 +44,7 @@ class ForumHost:
         if not self.api_key:
             raise ValueError("未找到论坛主持人API密钥，请在环境变量文件中设置FORUM_HOST_API_KEY")
 
-        self.base_url = base_url or settings.FORUM_HOST_BASE_URL
+        self.base_url = self._normalize_base_url(base_url or settings.FORUM_HOST_BASE_URL)
 
         self.client = OpenAI(
             api_key=self.api_key,
@@ -228,13 +229,59 @@ class ForumHost:
                 top_p=0.9,
             )
 
-            if response.choices:
-                content = response.choices[0].message.content
-                return {"success": True, "content": content}
+            # SiliconFlow / OpenAI-compatible endpoints may return different shapes:
+            # - OpenAI SDK object with .choices
+            # - dict-like JSON
+            # - plain string content
+            content: Optional[str] = None
+
+            if isinstance(response, str):
+                content = response
+            elif isinstance(response, dict):
+                # OpenAI-compatible JSON: {"choices":[{"message":{"content":...}}]}
+                try:
+                    choices = response.get("choices") or []
+                    if choices:
+                        msg = choices[0].get("message") or {}
+                        content = msg.get("content")
+                except Exception:
+                    content = None
             else:
-                return {"success": False, "error": "API返回格式异常"}
+                # OpenAI SDK object
+                try:
+                    choices = getattr(response, "choices", None)
+                    if choices:
+                        first = choices[0]
+                        msg = getattr(first, "message", None)
+                        if msg is not None:
+                            content = getattr(msg, "content", None)
+                        if content is None and isinstance(first, dict):
+                            content = ((first.get("message") or {}).get("content"))
+                except Exception:
+                    content = None
+
+            if content:
+                return {"success": True, "content": content}
+
+            return {"success": False, "error": f"API返回格式异常: {type(response)}"}
         except Exception as e:
             return {"success": False, "error": f"API调用异常: {str(e)}"}
+
+    @staticmethod
+    def _normalize_base_url(base_url: Optional[str]) -> Optional[str]:
+        if not base_url:
+            return base_url
+        raw = str(base_url).strip().rstrip("/")
+        try:
+            parsed = urlsplit(raw)
+            path = parsed.path.rstrip("/")
+            if path.endswith("/chat/completions"):
+                path = path[: -len("/chat/completions")]
+            if not path.endswith("/v1"):
+                path = f"{path}/v1" if path else "/v1"
+            return urlunsplit((parsed.scheme, parsed.netloc, path, parsed.query, parsed.fragment))
+        except Exception:
+            return raw
     
     def _format_host_speech(self, speech: str) -> str:
         """格式化主持人发言"""

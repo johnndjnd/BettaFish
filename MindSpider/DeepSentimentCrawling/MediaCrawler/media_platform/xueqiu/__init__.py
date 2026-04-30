@@ -1,1 +1,3 @@
-from .core import XueqiuCrawler
+# -*- coding: utf-8 -*-
+
+from .core import XueQiuCrawler

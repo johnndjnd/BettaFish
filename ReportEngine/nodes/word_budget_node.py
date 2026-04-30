@@ -18,6 +18,14 @@ from ..utils.json_parser import RobustJSONParser, JSONParseError
 from .base_node import BaseNode
 
 
+def _truncate_text(text: str, max_len: int = 40000) -> str:
+    if not isinstance(text, str): return text
+    if len(text) <= max_len: return text
+    return text[:max_len] + f"\n...[内容已截断，省略了剩余 {len(text)-max_len} 个字符]"
+
+
+
+
 class WordBudgetNode(BaseNode):
     """
     规划各章节字数与重点。
@@ -68,8 +76,8 @@ class WordBudgetNode(BaseNode):
                 "title": sections[0].title if sections else "",
                 "chapters": [section.to_dict() for section in sections],
             },
-            "reports": reports,
-            "forumLogs": forum_logs,
+            "reports": {k: _truncate_text(v, 40000) for k, v in reports.items()},
+            "forumLogs": _truncate_text(forum_logs, 40000),
         }
         user = build_word_budget_prompt(payload)
         response = self.llm_client.stream_invoke_to_string(

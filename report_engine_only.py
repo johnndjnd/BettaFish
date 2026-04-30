@@ -127,12 +127,13 @@ def get_latest_engine_reports() -> Dict[str, str]:
     return latest_files
 
 
-def confirm_file_selection(latest_files: Dict[str, str]) -> bool:
+def confirm_file_selection(latest_files: Dict[str, str], auto_confirm: bool = False) -> bool:
     """
     向用户确认选择的文件是否正确
 
     Args:
         latest_files: 引擎名称到文件路径的映射
+        auto_confirm: 是否自动确认
 
     Returns:
         bool: 用户确认则返回True，否则返回False
@@ -155,6 +156,11 @@ def confirm_file_selection(latest_files: Dict[str, str]) -> bool:
 
     logger.info("=" * 70)
 
+    if auto_confirm or not sys.stdin.isatty():
+        reason = "用户指定 --yes" if auto_confirm else "检测到非交互式环境"
+        logger.success(f"✓ 自动确认，继续生成报告 ({reason})")
+        return True
+
     # 提示用户确认
     try:
         response = input("是否使用以上文件生成报告? [Y/n]: ").strip().lower()
@@ -169,6 +175,7 @@ def confirm_file_selection(latest_files: Dict[str, str]) -> bool:
     except (KeyboardInterrupt, EOFError):
         logger.warning("\n✗ 用户取消操作")
         return False
+
 
 
 def load_engine_reports(latest_files: Dict[str, str]) -> list[str]:
@@ -449,6 +456,12 @@ def parse_arguments():
         help='显示详细日志信息'
     )
 
+    parser.add_argument(
+        '--yes',
+        action='store_true',
+        help='自动确认使用最新报告文件，适合非交互式执行'
+    )
+
     return parser.parse_args()
 
 
@@ -482,7 +495,7 @@ def main():
     latest_files = get_latest_engine_reports()
 
     # 确认文件选择
-    if not confirm_file_selection(latest_files):
+    if not confirm_file_selection(latest_files, auto_confirm=args.yes):
         logger.info("\n程序已退出")
         sys.exit(0)
 

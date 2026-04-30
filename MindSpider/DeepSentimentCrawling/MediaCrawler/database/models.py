@@ -1,3 +1,21 @@
+# -*- coding: utf-8 -*-
+# Copyright (c) 2025 relakkes@gmail.com
+#
+# This file is part of MediaCrawler project.
+# Repository: https://github.com/NanmiCoder/MediaCrawler/blob/main/database/models.py
+# GitHub: https://github.com/NanmiCoder
+# Licensed under NON-COMMERCIAL LEARNING LICENSE 1.1
+#
+# 声明：本代码仅供学习和研究目的使用。使用者应遵守以下原则：
+# 1. 不得用于任何商业用途。
+# 2. 使用时应遵守目标平台的使用条款和robots.txt规则。
+# 3. 不得进行大规模爬取或对平台造成运营干扰。
+# 4. 应合理控制请求频率，避免给目标平台带来不必要的负担。
+# 5. 不得用于任何非法或不当的用途。
+#
+# 详细许可条款请参阅项目根目录下的LICENSE文件。
+# 使用本代码即表示您同意遵守上述原则和LICENSE中的所有条款。
+
 from sqlalchemy import create_engine, Column, Integer, Text, String, BigInteger
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker
@@ -104,7 +122,7 @@ class DouyinAweme(Base):
     ip_location = Column(Text)
     add_ts = Column(BigInteger)
     last_modify_ts = Column(BigInteger)
-    aweme_id = Column(String(64), index=True)
+    aweme_id = Column(BigInteger, index=True)
     aweme_type = Column(Text)
     title = Column(Text)
     desc = Column(Text)
@@ -133,8 +151,8 @@ class DouyinAwemeComment(Base):
     ip_location = Column(Text)
     add_ts = Column(BigInteger)
     last_modify_ts = Column(BigInteger)
-    comment_id = Column(String(64), index=True)
-    aweme_id = Column(String(64), index=True)
+    comment_id = Column(BigInteger, index=True)
+    aweme_id = Column(BigInteger, index=True)
     content = Column(Text)
     create_time = Column(BigInteger)
     sub_comment_count = Column(Text)
@@ -388,9 +406,9 @@ class ZhihuContent(Base):
     last_modify_ts = Column(BigInteger)
 
     # persist-1<persist1@126.com>
-    # 原因：修复 ORM 模型定义错误，确保与数据库表结构一致。
-    # 副作用：无
-    # 回滚策略：还原此行
+    # Reason: Fixed ORM model definition error, ensuring consistency with database table structure.
+    # Side effects: None
+    # Rollback strategy: Restore this line
 
 class ZhihuComment(Base):
     __tablename__ = 'zhihu_comment'
@@ -433,90 +451,100 @@ class ZhihuCreator(Base):
     add_ts = Column(BigInteger)
     last_modify_ts = Column(BigInteger)
 
-class GubaNote(Base):
-    __tablename__ = 'guba_note'
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    note_id = Column(String(64), nullable=False, index=True, unique=True)
-    title = Column(Text, nullable=True)
-    content = Column(Text, nullable=True)
-    publish_time = Column(String(64), nullable=True)
-    read_count = Column(String(64), nullable=True)
-    comment_count = Column(String(64), nullable=True)
-    author_id = Column(String(64), nullable=True)
-    author_name = Column(String(255), nullable=True)
-    stock_code = Column(String(64), nullable=True)
-    url = Column(Text, nullable=True)
-    create_time = Column(BigInteger, nullable=True)
-    last_modify_time = Column(BigInteger, nullable=True)
+
+class GenericForumNoteMixin:
+    id = Column(Integer, primary_key=True)
+    note_id = Column(String(644), index=True)
+    title = Column(Text)
+    desc = Column(Text)
+    note_url = Column(Text)
+    publish_time = Column(String(255), index=True)
+    user_link = Column(Text, default='')
+    user_nickname = Column(Text, default='')
+    user_avatar = Column(Text, default='')
+    ip_location = Column(Text, default='')
+    add_ts = Column(BigInteger)
+    last_modify_ts = Column(BigInteger)
     source_keyword = Column(Text, default='')
 
-class GubaComment(Base):
-    __tablename__ = 'guba_comment'
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    comment_id = Column(String(64), nullable=False, index=True, unique=True)
-    note_id = Column(String(64), nullable=False, index=True)
-    content = Column(Text, nullable=True)
-    publish_time = Column(String(64), nullable=True)
-    author_id = Column(String(64), nullable=True)
-    author_name = Column(String(255), nullable=True)
-    like_count = Column(String(64), nullable=True)
-    create_time = Column(BigInteger, nullable=True)
 
-class JiuyangongsheNote(Base):
-    __tablename__ = "jiuyangongshe_note"
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    note_id = Column(String(64), nullable=False, index=True, unique=True)
-    title = Column(Text, nullable=True)
-    content = Column(Text, nullable=True)
-    publish_time = Column(String(64), nullable=True)
-    author_name = Column(String(255), nullable=True)
-    url = Column(String(255), nullable=True)
-    like_count = Column(String(64), nullable=True, default="0")
-    reply_count = Column(String(64), nullable=True, default="0")
-    share_count = Column(String(64), nullable=True, default="0")
-    source_keyword = Column(String(255), nullable=True)
-    create_time = Column(BigInteger, default=lambda: int(time.time() * 1000))
-    last_modify_time = Column(BigInteger, default=lambda: int(time.time() * 1000))
+class GenericForumCommentMixin:
+    id = Column(Integer, primary_key=True)
+    comment_id = Column(String(255), index=True)
+    parent_comment_id = Column(String(255), default='')
+    content = Column(Text)
+    user_link = Column(Text, default='')
+    user_nickname = Column(Text, default='')
+    user_avatar = Column(Text, default='')
+    publish_time = Column(String(255), index=True)
+    ip_location = Column(Text, default='')
+    sub_comment_count = Column(Integer, default=0)
+    note_id = Column(String(255), index=True)
+    note_url = Column(Text)
+    add_ts = Column(BigInteger)
+    last_modify_ts = Column(BigInteger)
 
-class JiuyangongsheComment(Base):
-    __tablename__ = "jiuyangongshe_comment"
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    comment_id = Column(String(64), nullable=False, index=True, unique=True)
-    note_id = Column(String(64), nullable=False, index=True)
-    content = Column(Text, nullable=True)
-    publish_time = Column(String(64), nullable=True)
-    author_name = Column(String(255), nullable=True)
-    create_time = Column(BigInteger, default=lambda: int(time.time() * 1000))
-    last_modify_time = Column(BigInteger, default=lambda: int(time.time() * 1000))
 
-class XueqiuNote(Base):
+class GenericForumCreatorMixin:
+    id = Column(Integer, primary_key=True)
+    user_id = Column(String(64), index=True)
+    user_name = Column(Text)
+    nickname = Column(Text)
+    avatar = Column(Text)
+    ip_location = Column(Text)
+    add_ts = Column(BigInteger)
+    last_modify_ts = Column(BigInteger)
+    gender = Column(Text)
+    follows = Column(Text)
+    fans = Column(Text)
+    registration_duration = Column(Text)
+    desc = Column(Text, default='')
+    user_link = Column(Text, default='')
+
+
+class JiuYangGongSheNote(GenericForumNoteMixin, Base):
+    __tablename__ = 'jiuyangongshe_note'
+
+
+class JiuYangGongSheComment(GenericForumCommentMixin, Base):
+    __tablename__ = 'jiuyangongshe_comment'
+
+
+class JiuYangGongSheCreator(GenericForumCreatorMixin, Base):
+    __tablename__ = 'jiuyangongshe_creator'
+
+
+class XueQiuNote(GenericForumNoteMixin, Base):
     __tablename__ = 'xueqiu_note'
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    note_id = Column(String(64), nullable=False, index=True, unique=True)
-    title = Column(Text, nullable=True)
-    content = Column(Text, nullable=True)
-    publish_time = Column(String(64), nullable=True)
-    author_id = Column(String(64), nullable=True)
-    author_name = Column(String(255), nullable=True)
-    like_count = Column(String(64), nullable=True)
-    reply_count = Column(String(64), nullable=True)
-    share_count = Column(String(64), nullable=True)
-    symbol = Column(String(64), nullable=True)
-    url = Column(Text, nullable=True)
-    create_time = Column(BigInteger, nullable=True)
-    last_modify_time = Column(BigInteger, nullable=True)
-    source_keyword = Column(Text, default='')
 
-class XueqiuComment(Base):
+
+class XueQiuComment(GenericForumCommentMixin, Base):
     __tablename__ = 'xueqiu_comment'
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    comment_id = Column(String(64), nullable=False, index=True, unique=True)
-    note_id = Column(String(64), nullable=False, index=True)
-    content = Column(Text, nullable=True)
-    publish_time = Column(String(64), nullable=True)
-    author_id = Column(String(64), nullable=True)
-    author_name = Column(String(255), nullable=True)
-    like_count = Column(String(64), nullable=True)
-    create_time = Column(BigInteger, nullable=True)
 
 
+class XueQiuCreator(GenericForumCreatorMixin, Base):
+    __tablename__ = 'xueqiu_creator'
+
+
+class GuBaNote(GenericForumNoteMixin, Base):
+    __tablename__ = 'guba_note'
+
+
+class GuBaComment(GenericForumCommentMixin, Base):
+    __tablename__ = 'guba_comment'
+
+
+class GuBaCreator(GenericForumCreatorMixin, Base):
+    __tablename__ = 'guba_creator'
+
+
+class CailianSheNote(GenericForumNoteMixin, Base):
+    __tablename__ = 'cailianshe_note'
+
+
+class CailianSheComment(GenericForumCommentMixin, Base):
+    __tablename__ = 'cailianshe_comment'
+
+
+class CailianSheCreator(GenericForumCreatorMixin, Base):
+    __tablename__ = 'cailianshe_creator'

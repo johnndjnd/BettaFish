@@ -18,6 +18,21 @@ from ..utils.text_processing import (
 )
 
 
+def _normalize_to_mapping(result: Any) -> Dict[str, Any]:
+    """
+    将LLM解析结果归一为dict。
+
+    某些网关会返回 list[dict]，这里兜底取首个可用对象，避免后续 .get 报错。
+    """
+    if isinstance(result, dict):
+        return result
+    if isinstance(result, list):
+        for item in result:
+            if isinstance(item, dict):
+                return item
+    return {}
+
+
 class FirstSearchNode(BaseNode):
     """为段落生成首次搜索查询的节点"""
     
@@ -121,17 +136,34 @@ class FirstSearchNode(BaseNode):
                         return self._get_default_search_query()
             
             # 验证和清理结果
-            search_query = result.get("search_query", "")
-            reasoning = result.get("reasoning", "")
+            normalized_result = _normalize_to_mapping(result)
+            search_query = normalized_result.get("search_query", "")
+            reasoning = normalized_result.get("reasoning", "")
             
             if not search_query:
                 logger.warning("未找到搜索查询，使用默认查询")
                 return self._get_default_search_query()
             
-            return {
+            out = {
                 "search_query": search_query,
-                "reasoning": reasoning
+                "reasoning": reasoning,
             }
+            for optional_key in (
+                "search_tool",
+                "start_date",
+                "end_date",
+                "platform",
+                "time_period",
+                "enable_sentiment",
+                "texts",
+                "symbol",
+                "image_url",
+                "max_webpages",
+                "max_images",
+            ):
+                if optional_key in normalized_result:
+                    out[optional_key] = normalized_result.get(optional_key)
+            return out
             
         except Exception as e:
             self.log_error(f"处理输出失败: {str(e)}")
@@ -147,7 +179,8 @@ class FirstSearchNode(BaseNode):
         """
         return {
             "search_query": "相关主题研究",
-            "reasoning": "由于解析失败，使用默认搜索查询"
+            "reasoning": "由于解析失败，使用默认搜索查询",
+            "search_tool": "search_topic_globally",
         }
 
 
@@ -256,17 +289,34 @@ class ReflectionNode(BaseNode):
                         return self._get_default_reflection_query()
             
             # 验证和清理结果
-            search_query = result.get("search_query", "")
-            reasoning = result.get("reasoning", "")
+            normalized_result = _normalize_to_mapping(result)
+            search_query = normalized_result.get("search_query", "")
+            reasoning = normalized_result.get("reasoning", "")
             
             if not search_query:
                 logger.warning("未找到搜索查询，使用默认查询")
                 return self._get_default_reflection_query()
             
-            return {
+            out = {
                 "search_query": search_query,
-                "reasoning": reasoning
+                "reasoning": reasoning,
             }
+            for optional_key in (
+                "search_tool",
+                "start_date",
+                "end_date",
+                "platform",
+                "time_period",
+                "enable_sentiment",
+                "texts",
+                "symbol",
+                "image_url",
+                "max_webpages",
+                "max_images",
+            ):
+                if optional_key in normalized_result:
+                    out[optional_key] = normalized_result.get(optional_key)
+            return out
             
         except Exception as e:
             logger.exception(f"处理输出失败: {str(e)}")
@@ -282,5 +332,6 @@ class ReflectionNode(BaseNode):
         """
         return {
             "search_query": "深度研究补充信息",
-            "reasoning": "由于解析失败，使用默认反思搜索查询"
+            "reasoning": "由于解析失败，使用默认反思搜索查询",
+            "search_tool": "search_topic_globally",
         }

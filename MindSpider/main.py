@@ -277,6 +277,9 @@ class MindSpider:
                 "--keywords", str(keywords_count)
             ]
             
+            if extract_date:
+                cmd.extend(["--date", extract_date.strftime("%Y-%m-%d")])
+            
             logger.info(f"执行命令: {' '.join(cmd)}")
             
             result = subprocess.run(
@@ -439,7 +442,7 @@ class MindSpider:
         logger.info("MindSpider项目初始化完成！")
         return True
 
-PLATFORM_CHOICES = ['xhs', 'dy', 'ks', 'bili', 'wb', 'tieba', 'zhihu', 'guba', 'xueqiu', 'jiuyangongshe'],
+PLATFORM_CHOICES = ['xhs', 'dy', 'ks', 'bili', 'wb', 'tieba', 'zhihu', 'guba', 'xueqiu', 'jiuyangongshe', 'wallstreetcn', 'cailianshe']
 
 PLATFORM_ALIASES = {
     'weibo': 'wb', 'webo': 'wb', '微博': 'wb',
@@ -451,7 +454,9 @@ PLATFORM_ALIASES = {
     'tieba': 'tieba', '贴吧': 'tieba',
     'guba': 'guba', '股吧': 'guba',
     'xueqiu': 'xueqiu', '雪球': 'xueqiu',
-    'jiuyangongshe': 'jiuyangongshe', '九阳公社': 'jiuyangongshe', 'jiuyang': 'jiuyangongshe'
+    'jiuyangongshe': 'jiuyangongshe', '九阳公社': 'jiuyangongshe', 'jiuyang': 'jiuyangongshe',
+    'wallstreetcn': 'wallstreetcn', '华尔街见闻': 'wallstreetcn', '见闻': 'wallstreetcn',
+    'cailianshe': 'cailianshe', '财联社': 'cailianshe', 'cls': 'cailianshe'
 }
 
 class SuggestiveArgumentParser(argparse.ArgumentParser):

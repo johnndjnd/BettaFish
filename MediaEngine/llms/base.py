@@ -6,6 +6,7 @@ import os
 import sys
 from datetime import datetime
 from typing import Any, Dict, Optional, Generator
+from urllib.parse import urlsplit, urlunsplit
 from loguru import logger
 
 from openai import OpenAI
@@ -40,7 +41,7 @@ class LLMClient:
             raise ValueError("Media Engine model name is required.")
 
         self.api_key = api_key
-        self.base_url = base_url
+        self.base_url = self._normalize_base_url(base_url)
         self.model_name = model_name
         self.provider = model_name
         timeout_fallback = os.getenv("LLM_REQUEST_TIMEOUT") or os.getenv("MEDIA_ENGINE_REQUEST_TIMEOUT") or "1800"
@@ -53,8 +54,8 @@ class LLMClient:
             "api_key": api_key,
             "max_retries": 0,
         }
-        if base_url:
-            client_kwargs["base_url"] = base_url
+        if self.base_url:
+            client_kwargs["base_url"] = self.base_url
         self.client = OpenAI(**client_kwargs)
 
     @with_retry(LLM_RETRY_CONFIG)
@@ -81,10 +82,7 @@ class LLMClient:
             timeout=timeout,
             **extra_params,
         )
-
-        if response.choices and response.choices[0].message:
-            return self.validate_response(response.choices[0].message.content)
-        return ""
+        return self.validate_response(self._extract_content_from_response(response))
 
     def stream_invoke(self, system_prompt: str, user_prompt: str, **kwargs) -> Generator[str, None, None]:
         """
@@ -123,12 +121,40 @@ class LLMClient:
                 timeout=timeout,
                 **extra_params,
             )
-            
+
+            if isinstance(stream, str):
+                if self._looks_like_html(stream):
+                    raise ValueError("LLM接口返回HTML页面，请检查 BASE_URL 是否缺少 /v1")
+                if stream.strip():
+                    yield stream
+                return
+            if isinstance(stream, dict):
+                content = self._extract_content_from_response(stream)
+                if self._looks_like_html(content):
+                    raise ValueError("LLM接口返回HTML页面，请检查 BASE_URL 是否缺少 /v1")
+                if content:
+                    yield content
+                return
+
+            emitted = False
             for chunk in stream:
-                if chunk.choices and len(chunk.choices) > 0:
-                    delta = chunk.choices[0].delta
-                    if delta and delta.content:
-                        yield delta.content
+                content_piece = self._extract_delta_content_from_chunk(chunk)
+                if content_piece:
+                    emitted = True
+                    yield content_piece
+
+            if not emitted:
+                fallback = self.client.chat.completions.create(
+                    model=self.model_name,
+                    messages=messages,
+                    timeout=timeout,
+                    **{k: v for k, v in extra_params.items() if k != "stream"},
+                )
+                content = self._extract_content_from_response(fallback)
+                if self._looks_like_html(content):
+                    raise ValueError("LLM接口返回HTML页面，请检查 BASE_URL 是否缺少 /v1")
+                if content:
+                    yield content
         except Exception as e:
             logger.error(f"流式请求失败: {str(e)}")
             raise e
@@ -161,6 +187,92 @@ class LLMClient:
         if response is None:
             return ""
         return response.strip()
+
+    @staticmethod
+    def _extract_content_from_response(response: Any) -> str:
+        if response is None:
+            return ""
+        if isinstance(response, str):
+            return response
+        if isinstance(response, dict):
+            try:
+                choices = response.get("choices") or []
+                if choices:
+                    msg = choices[0].get("message") or {}
+                    content = msg.get("content")
+                    if isinstance(content, str):
+                        return content
+            except Exception:
+                return ""
+            return ""
+        try:
+            choices = getattr(response, "choices", None)
+            if choices:
+                first = choices[0]
+                if isinstance(first, dict):
+                    content = ((first.get("message") or {}).get("content"))
+                else:
+                    message = getattr(first, "message", None)
+                    content = getattr(message, "content", None) if message is not None else None
+                if isinstance(content, str):
+                    return content
+        except Exception:
+            return ""
+        return ""
+
+    @staticmethod
+    def _extract_delta_content_from_chunk(chunk: Any) -> str:
+        if chunk is None:
+            return ""
+        if isinstance(chunk, str):
+            return chunk
+        if isinstance(chunk, dict):
+            try:
+                choices = chunk.get("choices") or []
+                if not choices:
+                    return ""
+                delta = choices[0].get("delta") or {}
+                content = delta.get("content")
+                return content if isinstance(content, str) else ""
+            except Exception:
+                return ""
+        try:
+            choices = getattr(chunk, "choices", None)
+            if not choices:
+                return ""
+            first = choices[0]
+            if isinstance(first, dict):
+                delta = first.get("delta") or {}
+                content = delta.get("content")
+            else:
+                delta = getattr(first, "delta", None)
+                content = getattr(delta, "content", None) if delta is not None else None
+            return content if isinstance(content, str) else ""
+        except Exception:
+            return ""
+
+    @staticmethod
+    def _looks_like_html(text: Optional[str]) -> bool:
+        if not text or not isinstance(text, str):
+            return False
+        sample = text.lstrip().lower()
+        return sample.startswith("<!doctype html") or sample.startswith("<html")
+
+    @staticmethod
+    def _normalize_base_url(base_url: Optional[str]) -> Optional[str]:
+        if not base_url:
+            return base_url
+        raw = str(base_url).strip().rstrip("/")
+        try:
+            parsed = urlsplit(raw)
+            path = parsed.path.rstrip("/")
+            if path.endswith("/chat/completions"):
+                path = path[: -len("/chat/completions")]
+            if not path.endswith("/v1"):
+                path = f"{path}/v1" if path else "/v1"
+            return urlunsplit((parsed.scheme, parsed.netloc, path, parsed.query, parsed.fragment))
+        except Exception:
+            return raw
 
     def get_model_info(self) -> Dict[str, Any]:
         return {

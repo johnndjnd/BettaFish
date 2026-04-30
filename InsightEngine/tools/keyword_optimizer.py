@@ -56,9 +56,7 @@ class KeywordOptimizer:
 
         self.client = OpenAI(
             api_key=self.api_key,
-            base_url=self.base_url,
-            timeout=15,
-            max_retries=0,
+            base_url=self.base_url
         )
         self.model = model_name or settings.KEYWORD_OPTIMIZER_MODEL_NAME
     
@@ -194,7 +192,6 @@ class KeywordOptimizer:
     def _call_qwen_api(self, system_prompt: str, user_prompt: str) -> Dict[str, Any]:
         """调用Qwen API"""
         try:
-            logger.info(f"🔌 开始调用关键词优化API, model={self.model}")
             response = self.client.chat.completions.create(
                 model=self.model,
                 messages=[
@@ -202,18 +199,46 @@ class KeywordOptimizer:
                     {"role": "user", "content": user_prompt}
                 ],
                 temperature=0.7,
-                timeout=15,
             )
-            logger.info("🔌 关键词优化API调用完成")
-
-            if response.choices:
-                content = response.choices[0].message.content
+            content = self._extract_content_from_response(response)
+            if content:
                 return {"success": True, "content": content}
-            else:
-                return {"success": False, "error": "API返回格式异常"}
+            return {"success": False, "error": "API返回格式异常：未提取到文本内容"}
         except Exception as e:
-            logger.warning(f"🔌 关键词优化API调用异常: {str(e)}")
             return {"success": False, "error": f"API调用异常: {str(e)}"}
+
+    def _extract_content_from_response(self, response: Any) -> str:
+        """
+        从不同形态的上游响应中提取文本内容。
+
+        兼容:
+        - OpenAI SDK对象(response.choices[0].message.content)
+        - dict结构({"choices": ...} / {"content": ...})
+        - 直接字符串响应
+        """
+        if isinstance(response, str):
+            return response.strip()
+
+        if isinstance(response, dict):
+            if isinstance(response.get("content"), str):
+                return response["content"].strip()
+            choices = response.get("choices")
+            if isinstance(choices, list) and choices:
+                first = choices[0]
+                if isinstance(first, dict):
+                    message = first.get("message", {})
+                    if isinstance(message, dict) and isinstance(message.get("content"), str):
+                        return message["content"].strip()
+
+        choices = getattr(response, "choices", None)
+        if choices and isinstance(choices, list):
+            first = choices[0]
+            message = getattr(first, "message", None)
+            content = getattr(message, "content", None) if message is not None else None
+            if isinstance(content, str):
+                return content.strip()
+
+        return ""
     
     def _extract_keywords_from_text(self, text: str) -> List[str]:
         """从文本中提取关键词（当JSON解析失败时使用）"""

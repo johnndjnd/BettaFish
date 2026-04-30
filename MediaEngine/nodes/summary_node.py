@@ -4,6 +4,7 @@
 """
 
 import json
+import re
 from typing import Dict, Any, List
 from json.decoder import JSONDecodeError
 from loguru import logger
@@ -29,6 +30,45 @@ try:
 except ImportError:
     FORUM_READER_AVAILABLE = False
     logger.warning("无法导入forum_reader模块，将跳过HOST发言读取功能")
+
+
+def _extract_field_from_broken_json(text: str, field_name: str) -> str:
+    """
+    在JSON严重损坏（如未闭合字符串）时，尽量提取目标字段值作为兜底。
+    """
+    if not text or not field_name:
+        return ""
+
+    # 先尝试标准键值对（值是完整字符串）
+    full_match = re.search(
+        rf'"{re.escape(field_name)}"\s*:\s*"((?:[^"\\]|\\.)*)"',
+        text,
+        flags=re.DOTALL,
+    )
+    if full_match:
+        try:
+            return bytes(full_match.group(1), "utf-8").decode("unicode_escape").strip()
+        except Exception:
+            return full_match.group(1).strip()
+
+    # 再尝试未闭合字符串场景：提取到下一个字段或结构结束符
+    start_match = re.search(rf'"{re.escape(field_name)}"\s*:\s*"', text, flags=re.DOTALL)
+    if not start_match:
+        return ""
+
+    remainder = text[start_match.end():]
+    stop_patterns = [r'",\s*"', r'"\s*}', r'"\s*]', r'\n\s*"', r"\n\s*}"]
+    stop_positions = []
+    for pattern in stop_patterns:
+        hit = re.search(pattern, remainder)
+        if hit:
+            stop_positions.append(hit.start())
+
+    cut = min(stop_positions) if stop_positions else len(remainder)
+    candidate = remainder[:cut].strip().rstrip(",")
+    if candidate.endswith('"'):
+        candidate = candidate[:-1].rstrip()
+    return candidate
 
 
 class FirstSummaryNode(StateMutationNode):
@@ -146,12 +186,20 @@ class FirstSummaryNode(StateMutationNode):
                         result = json.loads(fixed_json)
                         logger.info("JSON修复成功")
                     except JSONDecodeError:
-                        logger.exception("JSON修复失败，直接使用清理后的文本")
-                        # 如果不是JSON格式，直接返回清理后的文本
+                        logger.warning("JSON修复失败，尝试字段级提取后回退为清理文本")
+                        fallback_content = _extract_field_from_broken_json(
+                            cleaned_output, "paragraph_latest_state"
+                        )
+                        if fallback_content:
+                            return fallback_content
                         return cleaned_output
                 else:
-                    logger.exception("无法修复JSON，直接使用清理后的文本")
-                    # 如果不是JSON格式，直接返回清理后的文本
+                    logger.warning("无法修复JSON，尝试字段级提取后回退为清理文本")
+                    fallback_content = _extract_field_from_broken_json(
+                        cleaned_output, "paragraph_latest_state"
+                    )
+                    if fallback_content:
+                        return fallback_content
                     return cleaned_output
             
             # 提取段落内容
@@ -314,12 +362,20 @@ class ReflectionSummaryNode(StateMutationNode):
                         result = json.loads(fixed_json)
                         logger.info("JSON修复成功")
                     except JSONDecodeError:
-                        logger.error("JSON修复失败，直接使用清理后的文本")
-                        # 如果不是JSON格式，直接返回清理后的文本
+                        logger.warning("JSON修复失败，尝试字段级提取后回退为清理文本")
+                        fallback_content = _extract_field_from_broken_json(
+                            cleaned_output, "updated_paragraph_latest_state"
+                        )
+                        if fallback_content:
+                            return fallback_content
                         return cleaned_output
                 else:
-                    logger.error("无法修复JSON，直接使用清理后的文本")
-                    # 如果不是JSON格式，直接返回清理后的文本
+                    logger.warning("无法修复JSON，尝试字段级提取后回退为清理文本")
+                    fallback_content = _extract_field_from_broken_json(
+                        cleaned_output, "updated_paragraph_latest_state"
+                    )
+                    if fallback_content:
+                        return fallback_content
                     return cleaned_output
             
             # 提取更新后的段落内容

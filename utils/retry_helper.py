@@ -226,10 +226,10 @@ def make_retryable_request(
 
 # 预定义一些常用的重试配置
 LLM_RETRY_CONFIG = RetryConfig(
-    max_retries=6,        # 保持额外重试次数
-    initial_delay=60.0,   # 首次等待至少 1 分钟
+    max_retries=4,        # 降低总重试次数，避免极端长尾
+    initial_delay=8.0,    # 首次退避控制在秒级
     backoff_factor=2.0,   # 继续使用指数退避
-    max_delay=600.0       # 单次等待最长 10 分钟
+    max_delay=90.0        # 单次等待上限 90 秒
 )
 
 SEARCH_API_RETRY_CONFIG = RetryConfig(
@@ -245,3 +245,36 @@ DB_RETRY_CONFIG = RetryConfig(
     backoff_factor=1.5,
     max_delay=10.0
 )
+
+
+def is_llm_billing_or_quota_error(exc: BaseException) -> bool:
+    """
+    判断是否为 LLM 供应商因账户余额、鉴权或配额拒绝请求（非网络抖动）。
+    用于在反思等可选步骤中跳过而非整次研究失败。
+    """
+    try:
+        from openai import APIStatusError
+
+        if isinstance(exc, APIStatusError):
+            code = getattr(exc, "status_code", None)
+            if code in (401, 402):
+                return True
+            body = getattr(exc, "body", None)
+            if isinstance(body, dict):
+                err = body.get("error") or {}
+                msg = (err.get("message") or "").lower()
+                if any(
+                    x in msg
+                    for x in ("insufficient", "balance", "quota", "billing", "credit")
+                ):
+                    return True
+    except Exception:
+        pass
+    text = str(exc).lower()
+    if "402" in text and any(
+        x in text for x in ("insufficient", "balance", "quota", "billing")
+    ):
+        return True
+    if "insufficient balance" in text:
+        return True
+    return False

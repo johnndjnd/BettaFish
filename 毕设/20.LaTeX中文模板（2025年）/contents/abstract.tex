@@ -1,0 +1,22 @@
+% !TEX root = ../main.tex
+
+\begin{abstract}[zh]
+\addcontentsline{toc}{chapter}{摘 \quad 要}
+  本课题来源于一个很具体的开发场景：在日常观察热点事件时，单看K线和技术指标经常解释不了短期波动，手工整理新闻和评论又非常耗时。为解决这个问题，本文实现了一个多模态股票分析助理，把“抓数据、做分析、出报告”放在同一条流水线上运行。
+  \par 系统采用“热点提取+关键词深挖”的采集方式，覆盖新闻源和社交平台讨论；行情侧通过 AkShare 接入，包含实时行情、历史K线及 MA、RSI、MACD 指标。分析环节由多 Agent 分工完成，最终输出事件概览、板块影响、证据引用和风险提示四类内容，便于后续人工复核。
+  \par 中期检查阶段，系统主链路已经可连续运行，但也暴露出三类工程问题：反爬导致的数据缺口、低质量文本比例偏高、长上下文调用成本偏高。针对这些问题，本文在实现中加入了请求节流、多源补偿、语义去重、缓存复用等策略，并把证据追踪字段（如 \texttt{traceId}）保留到输出端，方便排错和复盘。
+  \par 本文现阶段结论不是“预测能力已完成”，而是验证了该系统在本科项目条件下可实现、可运行、可继续优化。下一步将补齐定量评测，重点考察方向判断准确率、情绪评分与市场走势一致性，以及不同市场环境下的稳定性。
+\end{abstract}
+
+{
+% NOTE: Do not force Arial; it may be missing on TeX installations.
+% The template's default Latin font (e.g., TeX Gyre Heros/Termes) is used.
+\begin{abstract}[en]
+\addcontentsline{toc}{chapter}{ABSTRACT}
+This thesis implements an event-driven stock analysis assistant under a practical engineering setting. The starting point is simple: technical indicators alone are often not enough to explain short-term market moves after major events, while manual evidence collection is slow and hard to scale.
+\par The system runs an end-to-end pipeline of collection, analysis, and reporting. On the data side, it uses a two-stage strategy (hot-topic discovery plus keyword-focused crawling) across news and social platforms. On the market side, AkShare is used to access real-time quotes, historical K-line data, and indicators such as MA, RSI, and MACD.
+\par At the mid-term stage, the workflow is runnable in continuous use. Three bottlenecks are observed during implementation: anti-bot restrictions causing data gaps, noisy raw text with low information density, and high token cost in long-context multi-agent calls. The current version introduces practical fixes, including request throttling, multi-source fallback, semantic deduplication, and cache reuse.
+\par The current conclusion is not that forecasting performance is complete, but that the system is buildable and maintainable within an undergraduate project scope. Next-stage work will focus on quantitative evaluation, especially directional accuracy, sentiment-market consistency, and robustness across market regimes.
+
+\end{abstract}
+}

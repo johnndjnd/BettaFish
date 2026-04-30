@@ -58,7 +58,8 @@ class BroadTopicExtraction:
     
     async def run_daily_extraction(self, 
                                   news_sources: Optional[List[str]] = None,
-                                  max_keywords: int = 100) -> Dict:
+                                  max_keywords: int = 100,
+                                  target_date: Optional[date] = None) -> Dict:
         """
         运行每日话题提取流程
         
@@ -72,7 +73,7 @@ class BroadTopicExtraction:
         extraction_result_message = ""
         extraction_result_message += "\nMindSpider AI爬虫 - 每日话题提取\n"
         extraction_result_message += f"执行时间: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n"
-        extraction_result_message += f"目标日期: {date.today()}\n"
+        extraction_result_message += f"目标日期: {target_date or date.today()}\n"
         
         if news_sources:
             extraction_result_message += f"指定平台: {len(news_sources)} 个\n"
@@ -88,7 +89,7 @@ class BroadTopicExtraction:
         
         extraction_result = {
             'success': False,
-            'extraction_date': date.today().isoformat(),
+            'extraction_date': (target_date or date.today()).isoformat(),
             'start_time': datetime.now().isoformat(),
             'news_collection': {},
             'topic_extraction': {},
@@ -133,7 +134,7 @@ class BroadTopicExtraction:
             # 步骤3: 保存到数据库
             logger.info("【步骤3】保存分析结果到数据库...")
             save_success = self.db_manager.save_daily_topics(
-                keywords, summary, date.today()
+                keywords, summary, target_date or date.today()
             )
             
             extraction_result['database_save'] = {
@@ -233,7 +234,7 @@ class BroadTopicExtraction:
 
 # ==================== 命令行工具 ====================
 
-async def run_extraction_command(sources=None, keywords_count=100, show_details=True):
+async def run_extraction_command(sources=None, keywords_count=100, show_details=True, target_date=None):
     """运行话题提取命令"""
     
     try:
@@ -241,7 +242,8 @@ async def run_extraction_command(sources=None, keywords_count=100, show_details=
             # 运行话题提取
             result = await extractor.run_daily_extraction(
                 news_sources=sources,
-                max_keywords=keywords_count
+                max_keywords=keywords_count,
+                target_date=target_date
             )
             
             if result['success']:
@@ -259,7 +261,7 @@ async def run_extraction_command(sources=None, keywords_count=100, show_details=
                     logger.info(f"   生成总结: {len(topic_data.get('summary', ''))} 字符")
                 
                 # 获取爬取关键词
-                crawling_keywords = extractor.get_keywords_for_crawling()
+                crawling_keywords = extractor.get_keywords_for_crawling(target_date)
                 
                 if crawling_keywords:
                     logger.info(f"\n🔑 为DeepSentimentCrawling准备的搜索关键词:")
@@ -292,6 +294,7 @@ def main():
     parser.add_argument("--keywords", type=int, default=100, help="最大关键词数量 (默认100)")
     parser.add_argument("--quiet", action="store_true", help="简化输出模式")
     parser.add_argument("--list-sources", action="store_true", help="显示支持的新闻源")
+    parser.add_argument("--date", type=str, help="指定日期 (YYYY-MM-DD)")
     
     args = parser.parse_args()
     
@@ -307,12 +310,22 @@ def main():
         logger.error("关键词数量应在1-200之间")
         sys.exit(1)
     
+    # 解析参数
+    target_date_obj = None
+    if args.date:
+        try:
+            target_date_obj = datetime.strptime(args.date, "%Y-%m-%d").date()
+        except ValueError:
+            logger.error("日期格式错误，请使用 YYYY-MM-DD 格式")
+            sys.exit(1)
+
     # 运行提取
     try:
         success = asyncio.run(run_extraction_command(
             sources=args.sources,
             keywords_count=args.keywords,
-            show_details=not args.quiet
+            show_details=not args.quiet,
+            target_date=target_date_obj
         ))
         
         sys.exit(0 if success else 1)

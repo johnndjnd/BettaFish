@@ -42,7 +42,7 @@ class FirstSearchNode(BaseNode):
             return "title" in input_data and "content" in input_data
         return False
     
-    def run(self, input_data: Any, **kwargs) -> Dict[str, str]:
+    def run(self, input_data: Any, **kwargs) -> Dict[str, Any]:
         """
         调用LLM生成搜索查询和理由
         
@@ -51,7 +51,7 @@ class FirstSearchNode(BaseNode):
             **kwargs: 额外参数
             
         Returns:
-            包含search_query和reasoning的字典
+            包含search_query、search_tool、reasoning及可选参数的字典
         """
         try:
             if not self.validate_input(input_data):
@@ -78,7 +78,7 @@ class FirstSearchNode(BaseNode):
             logger.exception(f"生成首次搜索查询失败: {str(e)}")
             raise e
     
-    def process_output(self, output: str) -> Dict[str, str]:
+    def process_output(self, output: str) -> Dict[str, Any]:
         """
         处理LLM输出，提取搜索查询和推理
         
@@ -120,25 +120,34 @@ class FirstSearchNode(BaseNode):
                         logger.error("无法修复JSON，使用默认查询")
                         return self._get_default_search_query()
             
-            # 验证和清理结果
-            search_query = result.get("search_query", "")
-            reasoning = result.get("reasoning", "")
-            
+            if not isinstance(result, dict):
+                logger.warning("输出不是对象，使用默认查询")
+                return self._get_default_search_query()
+
+            search_query = (result.get("search_query") or "").strip()
             if not search_query:
                 logger.warning("未找到搜索查询，使用默认查询")
                 return self._get_default_search_query()
-            
-            return {
-                "search_query": search_query,
-                "reasoning": reasoning
+
+            allowed_keys = {
+                "search_query",
+                "search_tool",
+                "reasoning",
+                "start_date",
+                "end_date",
             }
+            cleaned: Dict[str, Any] = {k: v for k, v in result.items() if k in allowed_keys}
+            cleaned["search_query"] = search_query
+            cleaned.setdefault("search_tool", "basic_search_news")
+            cleaned.setdefault("reasoning", result.get("reasoning", ""))
+            return cleaned
             
         except Exception as e:
             self.log_error(f"处理输出失败: {str(e)}")
             # 返回默认查询
             return self._get_default_search_query()
     
-    def _get_default_search_query(self) -> Dict[str, str]:
+    def _get_default_search_query(self) -> Dict[str, Any]:
         """
         获取默认搜索查询
         
@@ -147,6 +156,7 @@ class FirstSearchNode(BaseNode):
         """
         return {
             "search_query": "相关主题研究",
+            "search_tool": "basic_search_news",
             "reasoning": "由于解析失败，使用默认搜索查询"
         }
 
@@ -177,7 +187,7 @@ class ReflectionNode(BaseNode):
             return all(field in input_data for field in required_fields)
         return False
     
-    def run(self, input_data: Any, **kwargs) -> Dict[str, str]:
+    def run(self, input_data: Any, **kwargs) -> Dict[str, Any]:
         """
         调用LLM反思并生成搜索查询
         
@@ -186,7 +196,7 @@ class ReflectionNode(BaseNode):
             **kwargs: 额外参数
             
         Returns:
-            包含search_query和reasoning的字典
+            包含search_query、search_tool、reasoning及可选参数的字典
         """
         try:
             if not self.validate_input(input_data):
@@ -213,7 +223,7 @@ class ReflectionNode(BaseNode):
             logger.exception(f"反思生成搜索查询失败: {str(e)}")
             raise e
     
-    def process_output(self, output: str) -> Dict[str, str]:
+    def process_output(self, output: str) -> Dict[str, Any]:
         """
         处理LLM输出，提取搜索查询和推理
         
@@ -256,7 +266,11 @@ class ReflectionNode(BaseNode):
                         return self._get_default_reflection_query()
             
             # 验证和清理结果
-            search_query = result.get("search_query", "")
+            if not isinstance(result, dict):
+                logger.warning("反思输出不是对象，使用默认查询")
+                return self._get_default_reflection_query()
+
+            search_query = (result.get("search_query") or "").strip()
             reasoning = result.get("reasoning", "")
             
             if not search_query:

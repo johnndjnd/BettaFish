@@ -1,3 +1,12 @@
+# -*- coding: utf-8 -*-
+# Copyright (c) 2025 relakkes@gmail.com
+#
+# This file is part of MediaCrawler project.
+# Repository: https://github.com/NanmiCoder/MediaCrawler/blob/main/config/base_config.py
+# GitHub: https://github.com/NanmiCoder
+# Licensed under NON-COMMERCIAL LEARNING LICENSE 1.1
+#
+
 # 声明：本代码仅供学习和研究目的使用。使用者应遵守以下原则：
 # 1. 不得用于任何商业用途。
 # 2. 使用时应遵守目标平台的使用条款和robots.txt规则。
@@ -9,14 +18,13 @@
 # 使用本代码即表示您同意遵守上述原则和LICENSE中的所有条款。
 
 # 基础配置
-PLATFORM = "jiuyangongshe"  # 平台，xhs | dy | ks | bili | wb | tieba | zhihu
-KEYWORDS = "伊朗以色列冲突,霍尔木兹海峡,两会,政府工作报告,雷军工作3天,AI短剧,A股,证监会,减重药,电竞假赛,TES,JDG,F1,育儿补贴,义务教育,双一流扩招,离线休息权,公摊面积,校园欺凌,消费贴息,黄金,油价,小米,华为,真我手机,GitHub AI,逐玉,田曦薇,倪萍蔡磊,杨瀚森"  # 关键词搜索配置，以英文逗号分隔
+PLATFORM = "jiuyangongshe"  # 平台，xhs | dy | ks | bili | wb | tieba | zhihu | guba | xueqiu | jiuyangongshe | cailianshe
+KEYWORDS = "玉龙雪山景区报警,腾讯客服回应朋友圈排版变了,五一全社会流动预计超15亿人次,阿联酋退出石油输出国组织,黄子弘凡,银河左岸出场顺序,天云,情绪压力对一个人体态的影响,铁证,刘宇宁"  # 关键词搜索配置，以英文逗号分隔
 LOGIN_TYPE = "qrcode"  # qrcode or phone or cookie
 COOKIES = ""
 CRAWLER_TYPE = "search"  # 爬取类型，search(关键词搜索) | detail(帖子详情)| creator(创作者主页数据)
-
 # 是否开启 IP 代理
-ENABLE_IP_PROXY = False
+ENABLE_IP_PROXY = True
 
 # 代理IP池数量
 IP_PROXY_POOL_COUNT = 2
@@ -28,7 +36,7 @@ IP_PROXY_PROVIDER_NAME = "kuaidaili"  # kuaidaili | wandouhttp
 # 设置False会打开一个浏览器
 # 小红书如果一直扫码登录不通过，打开浏览器手动过一下滑动验证码
 # 抖音如果一直提示失败，打开浏览器看下是否扫码登录之后出现了手机号验证，如果出现了手动过一下再试。
-HEADLESS = False
+HEADLESS = True
 
 # 是否保存登录状态
 SAVE_LOGIN_STATE = True
@@ -54,14 +62,14 @@ CUSTOM_BROWSER_PATH = ""
 CDP_HEADLESS = False
 
 # 浏览器启动超时时间（秒）
-BROWSER_LAUNCH_TIMEOUT = 30
+BROWSER_LAUNCH_TIMEOUT = 60
 
 # 是否在程序结束时自动关闭浏览器
 # 设置为False可以保持浏览器运行，便于调试
-AUTO_CLOSE_BROWSER = False
+AUTO_CLOSE_BROWSER = True
 
-# 数据保存类型选项配置,支持五种类型：csv、db、json、sqlite、postgresql, 最好保存到DB，有排重的功能。
-SAVE_DATA_OPTION = "db"  # csv or db or json or sqlite or postgresql
+# 数据保存类型选项配置,支持六种类型：csv、db、json、sqlite、excel、postgres, 最好保存到DB，有排重的功能。
+SAVE_DATA_OPTION = "db"  # csv or db or json or sqlite or postgres
 
 # 用户浏览器缓存的浏览器文件配置
 USER_DATA_DIR = "%s_user_data_dir"  # %s will be replaced by platform name
@@ -70,10 +78,10 @@ USER_DATA_DIR = "%s_user_data_dir"  # %s will be replaced by platform name
 START_PAGE = 1
 
 # 爬取视频/帖子的数量控制
-CRAWLER_MAX_NOTES_COUNT = 50
+CRAWLER_MAX_NOTES_COUNT = 10
 
 # 并发爬虫数量控制
-MAX_CONCURRENCY_NUM = 4
+MAX_CONCURRENCY_NUM = 1
 
 # 是否开启爬媒体模式（包含图片或视频资源），默认不开启爬媒体
 ENABLE_GET_MEIDAS = False
@@ -108,13 +116,13 @@ FONT_PATH = "./docs/STZHONGS.TTF"
 CRAWLER_MAX_SLEEP_SEC = 2
 
 from .bilibili_config import *
-from .guba_config import *
-from .xueqiu_config import *
-from .jiuyangongshe_config import *
-
 from .xhs_config import *
 from .dy_config import *
 from .ks_config import *
 from .weibo_config import *
 from .tieba_config import *
 from .zhihu_config import *
+from .jiuyangongshe_config import *
+from .xueqiu_config import *
+from .guba_config import *
+from .cailianshe_config import *
