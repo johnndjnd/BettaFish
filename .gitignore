@@ -341,7 +341,7 @@ MindSpider/DeepSentimentCrawling/MediaCrawler/browser_data/
 
 # Ai操作指引文件
 OperationGuidance/
-
+SentimentAnalysisModel
 db_data/
 insight_engine_streamlit_reports/
 media_engine_streamlit_reports/
