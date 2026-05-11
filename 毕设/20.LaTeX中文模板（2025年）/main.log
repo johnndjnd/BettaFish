@@ -1,6 +1,7 @@
-This is XeTeX, Version 3.141592653-2.6-0.999995 (TeX Live 2023/Debian) (preloaded format=xelatex 2026.4.25)  26 APR 2026 14:04
+This is XeTeX, Version 3.141592653-2.6-0.999995 (TeX Live 2023/Debian) (preloaded format=xelatex 2026.4.25)  10 MAY 2026 21:16
 entering extended mode
  restricted \write18 enabled.
+ file:line:error style messages enabled.
  %&-line parsing enabled.
 **main.tex
 (./main.tex
@@ -930,16 +931,16 @@ Package uniquecounter Info: New unique counter `rerunfilecheck' on input line 2
 )
 \Hy@SectionHShift=\skip115
 )
-Package hyperref Info: Option `bookmarksnumbered' set `true' on input line 14.
-Package hyperref Info: Option `bookmarksopen' set `true' on input line 14.
-Package hyperref Info: Option `unicode' set `true' on input line 14.
-Package hyperref Info: Option `psdextra' set `true' on input line 14.
+Package hyperref Info: Option `bookmarksnumbered' set `true' on input line 15.
+Package hyperref Info: Option `bookmarksopen' set `true' on input line 15.
+Package hyperref Info: Option `unicode' set `true' on input line 15.
+Package hyperref Info: Option `psdextra' set `true' on input line 15.
 
 (/usr/share/texlive/texmf-dist/tex/latex/hyperref/psdextra.def
 File: psdextra.def 2024-01-20 v7.01h Hyperref: Additions to PDF string support
 )
-Package hyperref Info: Option `breaklinks' set `true' on input line 14.
-Package hyperref Info: Option `pdfdisplaydoctitle' set `true' on input line 14.
+Package hyperref Info: Option `breaklinks' set `true' on input line 15.
+Package hyperref Info: Option `pdfdisplaydoctitle' set `true' on input line 15.
 
 \g__sjtu_bookmark_int=\count340
  (./setup.tex
@@ -1826,60 +1827,60 @@ LaTeX Font Info:    Redeclaring math alphabet \mathbf on input line 149.
 \@quotelevel=\count588
 \@quotereset=\count589
 Package translations Info: No language package found. I am going to use `englis
-h' as default language. on input line 19.
+h' as default language. on input line 20.
  (./main.aux)
 \openout1 = `main.aux'.
 
-LaTeX Font Info:    Checking defaults for OML/ntxmi/m/it on input line 19.
+LaTeX Font Info:    Checking defaults for OML/ntxmi/m/it on input line 20.
 LaTeX Font Info:    Trying to load font information for OML+ntxmi on input line
- 19.
+ 20.
 
 (/usr/share/texlive/texmf-dist/tex/latex/newtx/omlntxmi.fd
 File: omlntxmi.fd 2015/08/25 Fontinst v1.933 font definitions for OML/ntxmi.
 )
-LaTeX Font Info:    ... okay on input line 19.
-LaTeX Font Info:    Checking defaults for OMS/cmsy/m/n on input line 19.
-LaTeX Font Info:    ... okay on input line 19.
-LaTeX Font Info:    Checking defaults for OT1/cmr/m/n on input line 19.
-LaTeX Font Info:    ... okay on input line 19.
-LaTeX Font Info:    Checking defaults for T1/cmr/m/n on input line 19.
-LaTeX Font Info:    ... okay on input line 19.
-LaTeX Font Info:    Checking defaults for TS1/cmr/m/n on input line 19.
-LaTeX Font Info:    ... okay on input line 19.
-LaTeX Font Info:    Checking defaults for TU/lmr/m/n on input line 19.
-LaTeX Font Info:    ... okay on input line 19.
-LaTeX Font Info:    Checking defaults for OMX/cmex/m/n on input line 19.
-LaTeX Font Info:    ... okay on input line 19.
-LaTeX Font Info:    Checking defaults for U/ntxexa/m/n on input line 19.
+LaTeX Font Info:    ... okay on input line 20.
+LaTeX Font Info:    Checking defaults for OMS/cmsy/m/n on input line 20.
+LaTeX Font Info:    ... okay on input line 20.
+LaTeX Font Info:    Checking defaults for OT1/cmr/m/n on input line 20.
+LaTeX Font Info:    ... okay on input line 20.
+LaTeX Font Info:    Checking defaults for T1/cmr/m/n on input line 20.
+LaTeX Font Info:    ... okay on input line 20.
+LaTeX Font Info:    Checking defaults for TS1/cmr/m/n on input line 20.
+LaTeX Font Info:    ... okay on input line 20.
+LaTeX Font Info:    Checking defaults for TU/lmr/m/n on input line 20.
+LaTeX Font Info:    ... okay on input line 20.
+LaTeX Font Info:    Checking defaults for OMX/cmex/m/n on input line 20.
+LaTeX Font Info:    ... okay on input line 20.
+LaTeX Font Info:    Checking defaults for U/ntxexa/m/n on input line 20.
 LaTeX Font Info:    Trying to load font information for U+ntxexa on input line 
-19.
+20.
 
 (/usr/share/texlive/texmf-dist/tex/latex/newtx/untxexa.fd
 File: untxexa.fd 2012/04/16 Fontinst v1.933 font definitions for U/ntxexa.
 )
-LaTeX Font Info:    ... okay on input line 19.
-LaTeX Font Info:    Checking defaults for LMS/ntxsy/m/n on input line 19.
+LaTeX Font Info:    ... okay on input line 20.
+LaTeX Font Info:    Checking defaults for LMS/ntxsy/m/n on input line 20.
 LaTeX Font Info:    Trying to load font information for LMS+ntxsy on input line
- 19.
+ 20.
 
 (/usr/share/texlive/texmf-dist/tex/latex/newtx/lmsntxsy.fd
 File: lmsntxsy.fd 2016/07/02 Fontinst v1.933 font definitions for LMS/ntxsy.
 )
-LaTeX Font Info:    ... okay on input line 19.
-LaTeX Font Info:    Checking defaults for LMX/ntxexx/m/n on input line 19.
+LaTeX Font Info:    ... okay on input line 20.
+LaTeX Font Info:    Checking defaults for LMX/ntxexx/m/n on input line 20.
 LaTeX Font Info:    Trying to load font information for LMX+ntxexx on input lin
-e 19.
+e 20.
 
 (/usr/share/texlive/texmf-dist/tex/latex/newtx/lmxntxexx.fd
 File: lmxntxexx.fd 2016/07/03 Fontinst v1.933 font definitions for LMX/ntxexx.
 )
-LaTeX Font Info:    ... okay on input line 19.
-LaTeX Font Info:    Checking defaults for PD1/pdf/m/n on input line 19.
-LaTeX Font Info:    ... okay on input line 19.
-LaTeX Font Info:    Checking defaults for PU/pdf/m/n on input line 19.
-LaTeX Font Info:    ... okay on input line 19.
-LaTeX Info: Command `\dddot' is already robust on input line 19.
-LaTeX Info: Command `\ddddot' is already robust on input line 19.
+LaTeX Font Info:    ... okay on input line 20.
+LaTeX Font Info:    Checking defaults for PD1/pdf/m/n on input line 20.
+LaTeX Font Info:    ... okay on input line 20.
+LaTeX Font Info:    Checking defaults for PU/pdf/m/n on input line 20.
+LaTeX Font Info:    ... okay on input line 20.
+LaTeX Info: Command `\dddot' is already robust on input line 20.
+LaTeX Info: Command `\ddddot' is already robust on input line 20.
 
 *geometry* driver: auto-detecting
 *geometry* detected driver: xetex
@@ -1889,7 +1890,7 @@ LaTeX Info: Command `\ddddot' is already robust on input line 19.
 * layout: <same size as paper>
 * layoutoffset:(h,v)=(0.0pt,0.0pt)
 * bindingoffset: 14.22636pt
-* modes: 
+* modes: twoside 
 * h-part:(L,W,R)=(71.13188pt, 441.01775pt, 71.13188pt)
 * v-part:(T,H,B)=(110.96556pt, 625.96074pt, 108.12054pt)
 * \paperwidth=597.50787pt
@@ -1903,7 +1904,7 @@ LaTeX Info: Command `\ddddot' is already robust on input line 19.
 * \headsep=42.67912pt
 * \topskip=12.0pt
 * \footskip=49.79231pt
-* \marginparwidth=38.0pt
+* \marginparwidth=88.0pt
 * \marginparsep=7.0pt
 * \columnsep=10.0pt
 * \skip\footins=10.8pt plus 4.0pt minus 2.0pt
@@ -1911,8 +1912,8 @@ LaTeX Info: Command `\ddddot' is already robust on input line 19.
 * \voffset=0.0pt
 * \mag=1000
 * \@twocolumnfalse
-* \@twosidefalse
-* \@mparswitchfalse
+* \@twosidetrue
+* \@mparswitchtrue
 * \@reversemarginfalse
 * (1in=72.27pt=25.4mm, 1cm=28.453pt)
 
@@ -1926,8 +1927,8 @@ Package: ltcaption 2021/01/08 v1.4c longtable captions (AR)
 Package caption Info: threeparttable package is loaded.
 Package caption Info: listings package is loaded.
 Package caption Info: End \AtBeginDocument code.
-Package bicaption Info: Main language is not set on input line 19.
-Package hyperref Info: Link coloring OFF on input line 19.
+Package bicaption Info: Main language is not set on input line 20.
+Package hyperref Info: Link coloring OFF on input line 20.
  (./main.out)
 (./main.out)
 \@outlinefile=\write5
@@ -1947,11 +1948,11 @@ Package biblatex Info: Automatic encoding selection.
 Package biblatex Info: Trying to load bibliographic data...
 Package biblatex Info: ... file 'main.bbl' found.
 (./main.bbl)
-Package biblatex Info: Reference section=0 on input line 19.
-Package biblatex Info: Reference segment=0 on input line 19.
+Package biblatex Info: Reference section=0 on input line 20.
+Package biblatex Info: Reference segment=0 on input line 20.
 \c@lstlisting=\count590
 Package translations Info: no dictionary file `translations-basic-dictionary-ch
-inese.trsl' found. on input line 19.
+inese.trsl' found. on input line 20.
 
 
 Package fontspec Warning: Font "FandolSong-Regular" does not contain requested
@@ -1959,29 +1960,6 @@ Package fontspec Warning: Font "FandolSong-Regular" does not contain requested
 
 File: sjtu-vi-badge-red.pdf Graphic file (type pdf)
 <use sjtu-vi-badge-red.pdf>
-LaTeX Font Info:    Trying to load font information for OT1+ntxtlf on input lin
-e 26.
-(/usr/share/texlive/texmf-dist/tex/latex/newtx/ot1ntxtlf.fd
-File: ot1ntxtlf.fd 2021/05/24 v1.0 font definition file for OT1/ntx/tlf
-)
-LaTeX Font Info:    Trying to load font information for U+ntxmia on input line 
-26.
-
-(/usr/share/texlive/texmf-dist/tex/latex/newtx/untxmia.fd
-File: untxmia.fd 2018/04/14 Fontinst v1.933 font definitions for U/ntxmia.
-)
-LaTeX Font Info:    Trying to load font information for U+ntxsym on input line 
-26.
-
-(/usr/share/texlive/texmf-dist/tex/latex/newtx/untxsym.fd
-File: untxsym.fd 2023/08/16 Fontinst v1.933 font definitions for U/ntxsym.
-)
-LaTeX Font Info:    Trying to load font information for U+ntxsyc on input line 
-26.
-
-(/usr/share/texlive/texmf-dist/tex/latex/newtx/untxsyc.fd
-File: untxsyc.fd 2012/04/12 Fontinst v1.933 font definitions for U/ntxsyc.
-)
 
 Package fontspec Warning: Font "FandolHei-Regular" does not contain requested
 (fontspec)                Script "CJK".
@@ -2002,7 +1980,29 @@ oldFont={*-Bold}].
 (fontspec)             <->"[FandolHei-Bold.otf]/OT:language=dflt;"
 (fontspec)             - 'bold small caps'  (b/sc) with NFSS spec.: 
 
+LaTeX Font Info:    Trying to load font information for OT1+ntxtlf on input lin
+e 27.
+(/usr/share/texlive/texmf-dist/tex/latex/newtx/ot1ntxtlf.fd
+File: ot1ntxtlf.fd 2021/05/24 v1.0 font definition file for OT1/ntx/tlf
+)
+LaTeX Font Info:    Trying to load font information for U+ntxmia on input line 
+27.
 
+(/usr/share/texlive/texmf-dist/tex/latex/newtx/untxmia.fd
+File: untxmia.fd 2018/04/14 Fontinst v1.933 font definitions for U/ntxmia.
+)
+LaTeX Font Info:    Trying to load font information for U+ntxsym on input line 
+27.
+
+(/usr/share/texlive/texmf-dist/tex/latex/newtx/untxsym.fd
+File: untxsym.fd 2023/08/16 Fontinst v1.933 font definitions for U/ntxsym.
+)
+LaTeX Font Info:    Trying to load font information for U+ntxsyc on input line 
+27.
+
+(/usr/share/texlive/texmf-dist/tex/latex/newtx/untxsyc.fd
+File: untxsyc.fd 2012/04/12 Fontinst v1.933 font definitions for U/ntxsyc.
+)
 Underfull \hbox (badness 10000) has occurred while \output is active
 $[]$
  []
@@ -2021,16 +2021,61 @@ $[]$
 ] [3
 
 
+] [4
+
+
+] (./contents/abstract.tex
+LaTeX Font Info:    Font shape `TU/texgyreheros(0)/b/n' will be
+(Font)              scaled to size 15.09644pt on input line 10.
+ [1
+
+
 ]
 
-Package fancyhdr Warning: \fancyhead's `E' option without twoside option is use
-less.
-(fancyhdr)                Please consider using the `twoside' option on input l
-ine 36.
+Package fontspec Warning: Font "FandolHei-Regular" does not contain requested
+(fontspec)                Script "CJK".
 
-(./contents/abstract.tex
-LaTeX Font Info:    Font shape `TU/texgyreheros(0)/b/n' will be
-(Font)              scaled to size 15.09644pt on input line 9.
+
+Overfull \hbox (0.24284pt too wide) in paragraph at lines 22--22
+[]\TU/TeXGyreTermesX(0)/m/n/12.045 To address the characteristics of stock mark
+et hot events, which spread quickly and widely,
+ []
+
+) [2
+
+
+] (./main.toc [3
+
+
+] [4] [5])
+\tf@toc=\write6
+\openout6 = `main.toc'.
+
+ [6] (./contents/intro.tex
+第一章
+[1
+
+
+] [2] [3] [4]) (./contents/chapter_2.tex [5]
+第二章
+File: figures/循环神经网络.png Graphic file (type bmp)
+<figures/循环神经网络.png>
+File: figures/注意力机制.png Graphic file (type bmp)
+<figures/注意力机制.png>
+[6
+
+] [7]
+File: figures/RAG.png Graphic file (type bmp)
+<figures/RAG.png>
+File: figures/多智能体工作流程示例.png Graphic file (type bmp)
+<figures/多智能体工作流程示例.png>
+ [8] [9] [10] [11]) (./contents/chapter_3.tex [12]
+第三章
+[13
+
+] [14] [15] [16]
+File: figures/舆情分析智能体架构图.png Graphic file (type bmp)
+<figures/舆情分析智能体架构图.png>
 
 
 Package fontspec Warning: Font "FandolFang-Regular" does not contain requested
@@ -2049,79 +2094,104 @@ Package fontspec Info: Font family 'FandolFang(0)' created for font
 (fontspec)             <->"[FandolFang-Regular.otf]/OT:language=dflt;"
 (fontspec)             - 'small caps'  (m/sc) with NFSS spec.: 
 
-[1
+[17] [18]
+File: figures/舆情分析智能体流程图.png Graphic file (type bmp)
+<figures/舆情分析智能体流程图.png>
 
 
+LaTeX Warning: Float too large for page by 12.714pt on input line 95.
+
+File: figures/网页抓取智能体架构图.png Graphic file (type bmp)
+<figures/网页抓取智能体架构图.png>
+[19] [20] [21]
+File: figures/网页抓取智能体流程图.png Graphic file (type bmp)
+<figures/网页抓取智能体流程图.png>
 
 
-]
+LaTeX Warning: Float too large for page by 125.62617pt on input line 124.
 
-Package fontspec Warning: Font "FandolHei-Regular" does not contain requested
-(fontspec)                Script "CJK".
-
-) [2
-
-
-] (./main.toc [3
-
-
-] [4] [5])
-\tf@toc=\write6
-\openout6 = `main.toc'.
-
- [6] (./contents/intro.tex
-第一章
-[1
-
-
-]) (./contents/chapter_2.tex [2]
-第二章
-[3
-
-] [4]) (./contents/chapter_3.tex [5]
-第三章
-[6
-
-]) (./contents/chapter_4.tex [7] [8]
+File: figures/多模态分析智能体架构图.png Graphic file (type bmp)
+<figures/多模态分析智能体架构图.png>
+File: figures/多模态分析智能体流程图.png Graphic file (type bmp)
+<figures/多模态分析智能体流程图.png>
+File: figures/论坛协同模块架构图.png Graphic file (type bmp)
+<figures/论坛协同模块架构图.png>
+[22] [23] [24] [25]
+File: figures/报告生成智能体流程图.png Graphic file (type bmp)
+<figures/报告生成智能体流程图.png>
+ [26] [27]) (./contents/chapter_4.tex [28]
 第四章
-[9
+File: figures/部分数据库内容.png Graphic file (type bmp)
+<figures/部分数据库内容.png>
+[29
 
-]
+] [30]
+Overfull \hbox (50.65388pt too wide) in paragraph at lines 51--52
+[]\TU/FandolSong(0)/m/n/12.045 系 统 封 装 了 \TU/TeXGyreTermesX(0)/m/n/12.045 Huggi
+ng Face \TU/FandolSong(0)/m/n/12.045 上 的 \TU/texgyrecursor(0)/m/n/12.045 tabula
+risai/multilingual-sentiment-analysis
+ []
 
-Package fontspec Warning: Font "FandolFang-Regular" does not contain requested
-(fontspec)                Script "CJK".
-
-) (./contents/chapter_5.tex [10] [11]
+[31] [32]) (./contents/chapter_6.tex [33]
 第五章
-[12
+[34
 
-]) (./contents/chapter_6.tex [13] [14]
+] [35] [36] [37]
+File: figures/架构图.png Graphic file (type bmp)
+<figures/架构图.png>
+ [38]
+Overfull \hbox (33.83205pt too wide) in paragraph at lines 93--95
+\TU/FandolSong(0)/m/n/12.045 便 系 统 在 命 令 行 与 智 能 体 环 境 中 复 用，|  本 文 实 现 了 \TU/T
+eXGyreTermesX(0)/m/n/12.045 skill \TU/FandolSong(0)/m/n/12.045 化 接 口。|  通 过 \TU
+/texgyrecursor(0)/m/n/12.045 openclaw_skill.py
+ []
+
+File: figures/openclaw输出结果.png Graphic file (type bmp)
+<figures/openclaw输出结果.png>
+[39] [40]
+File: figures/舆情分析智能体.png Graphic file (type bmp)
+<figures/舆情分析智能体.png>
+File: figures/网页抓取智能体.png Graphic file (type bmp)
+<figures/网页抓取智能体.png>
+File: figures/多模态分析智能体.png Graphic file (type bmp)
+<figures/多模态分析智能体.png>
+File: figures/报告生成智能体.png Graphic file (type bmp)
+<figures/报告生成智能体.png>
+File: figures/部分搜索证据示例.png Graphic file (type bmp)
+<figures/部分搜索证据示例.png>
+ [41] [42] [43] [44] [45]) (./contents/chapter_8.tex [46]
 第六章
-[15
+[47
 
-]) (./contents/chapter_7.tex [16]
-第七章
-[17
+] [48] [49]) [50] [51
 
-] [18]) (./contents/chapter_8.tex [19]
-第八章
-[20
 
-]) [21]
-
-LaTeX Warning: Empty bibliography on input line 100.
-
-(./contents/appendix_1.tex [22
+] [52] (./contents/appendix_1.tex [53
 
 
 
+])
+(./contents/appendix_2_ai_usage.tex [54]
+Overfull \hbox (2.12039pt too wide) in paragraph at lines 14--23
+ [][] 
+ []
 
-]) [23] (./contents/achievements.tex) [24
+[55
 
+
+]) (./contents/appendix_3_academic_integrity.tex [56]) [57
 
 
 ]
-(./contents/acknowledgements.tex) [25
+(./contents/achievements.tex
+
+Package sjtutex Warning: Empty `bibliolist' environment.
+
+) [58
+
+
+
+] (./contents/acknowledgements.tex) [59
 
 
 
@@ -2134,24 +2204,25 @@ LaTeX Warning: Empty bibliography on input line 100.
 
 
 
-] (./main.aux)
+]
+[2] (./main.aux)
  ***********
 LaTeX2e <2023-11-01> patch level 1
 L3 programming layer <2022/08/05>
  ***********
 Package rerunfilecheck Info: File `main.out' has not changed.
-(rerunfilecheck)             Checksum: E2699FCBABB9CC8981D078B6A3480453;13184.
+(rerunfilecheck)             Checksum: 92F875899FFDB667BD7DB13B5656A15D;14745.
 Package logreq Info: Writing requests to 'main.run.xml'.
 \openout1 = `main.run.xml'.
 
  ) 
 Here is how much of TeX's memory you used:
- 50324 strings out of 474878
- 1068890 string characters out of 5762516
- 1947653 words of memory out of 5000000
- 71577 multiletter control sequences out of 15000+600000
- 637947 words of font info for 253 fonts, out of 8000000 for 9000
+ 51041 strings out of 474878
+ 1094408 string characters out of 5762516
+ 1959477 words of memory out of 5000000
+ 72267 multiletter control sequences out of 15000+600000
+ 617926 words of font info for 222 fonts, out of 8000000 for 9000
  1348 hyphenation exceptions out of 8191
- 107i,12n,117p,1250b,2804s stack positions out of 10000i,1000n,20000p,200000b,200000s
+ 107i,14n,117p,1250b,7212s stack positions out of 10000i,1000n,20000p,200000b,200000s
 
-Output written on main.xdv (35 pages, 495852 bytes).
+Output written on main.xdv (71 pages, 897836 bytes).

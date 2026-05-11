@@ -1485,6 +1485,475 @@
             color: #666;
             font-size: 14px;
         }
+
+        /* =========================
+           Modern blue-purple theme override
+           ========================= */
+        :root {
+            --theme-bg-primary: #f4f7ff;
+            --theme-bg-secondary: #eef2ff;
+            --theme-card: rgba(255, 255, 255, 0.92);
+            --theme-card-strong: #ffffff;
+            --theme-text-primary: #111827;
+            --theme-text-secondary: #4b5563;
+            --theme-border: rgba(99, 102, 241, 0.25);
+            --theme-accent: #6366f1;
+            --theme-accent-strong: #4f46e5;
+            --theme-accent-soft: rgba(99, 102, 241, 0.14);
+            --theme-success: #16a34a;
+            --theme-danger: #dc2626;
+            --theme-radius-lg: 18px;
+            --theme-radius-md: 12px;
+            --theme-shadow-lg: 0 20px 45px rgba(79, 70, 229, 0.16);
+            --theme-shadow-md: 0 10px 30px rgba(15, 23, 42, 0.12);
+        }
+
+        body {
+            font-family: "Inter", "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+            background:
+                radial-gradient(circle at 10% 8%, #dbe4ff 0%, rgba(219, 228, 255, 0) 45%),
+                radial-gradient(circle at 88% 92%, #e9d5ff 0%, rgba(233, 213, 255, 0) 46%),
+                linear-gradient(140deg, var(--theme-bg-primary), var(--theme-bg-secondary));
+            color: var(--theme-text-primary);
+        }
+
+        .container {
+            max-width: min(1500px, calc(100vw - 36px));
+            margin: 18px auto;
+            height: calc(100vh - 36px);
+            border: 1px solid var(--theme-border);
+            border-radius: 22px;
+            background: rgba(255, 255, 255, 0.82);
+            box-shadow: var(--theme-shadow-lg);
+            backdrop-filter: blur(10px);
+        }
+
+        .search-section,
+        .embedded-section,
+        .console-section,
+        .status-bar {
+            border-color: var(--theme-border);
+        }
+
+        .search-section {
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.97), rgba(244, 248, 255, 0.92));
+            border-bottom-width: 1px;
+            padding: 22px 24px 18px;
+        }
+
+        .search-title {
+            color: #1e1b4b;
+            font-size: 25px;
+            letter-spacing: 0.4px;
+            text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
+        }
+
+        .search-box {
+            border-width: 1px;
+            border-color: var(--theme-border);
+            border-radius: 14px;
+            overflow: hidden;
+            background-color: var(--theme-card-strong);
+            box-shadow: 0 8px 24px rgba(99, 102, 241, 0.12);
+        }
+
+        .search-input {
+            color: var(--theme-text-primary);
+            background-color: transparent;
+        }
+
+        .search-input::placeholder {
+            color: #9ca3af;
+        }
+
+        .search-input:focus {
+            background: linear-gradient(0deg, rgba(99, 102, 241, 0.04), rgba(99, 102, 241, 0.04));
+        }
+
+        .search-button,
+        .config-save-button,
+        .config-start-button {
+            border: none;
+            color: #ffffff;
+            background: linear-gradient(135deg, var(--theme-accent), #8b5cf6);
+            box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+        }
+
+        .search-button:hover,
+        .config-save-button:hover,
+        .config-start-button:hover {
+            background: linear-gradient(135deg, var(--theme-accent-strong), #7c3aed);
+            transform: translateY(-1px);
+        }
+
+        .upload-button,
+        .config-button,
+        .config-secondary-button,
+        .confirm-button {
+            border-color: var(--theme-border);
+            border-width: 1px;
+            background-color: #f8faff;
+            color: #3730a3;
+            border-radius: 10px;
+        }
+
+        .upload-button {
+            border-left-width: 1px;
+        }
+
+        .upload-button:hover,
+        .config-button:hover,
+        .config-secondary-button:hover,
+        .confirm-button:hover {
+            background: #eef2ff;
+            color: #312e81;
+        }
+
+        .page-action-button {
+            border-width: 1px;
+            border-color: var(--theme-border);
+            border-radius: 10px;
+            box-shadow: 0 10px 20px rgba(79, 70, 229, 0.12);
+            background: #ffffff;
+        }
+
+        .page-action-button:hover {
+            background: #f5f7ff;
+            box-shadow: 0 14px 25px rgba(79, 70, 229, 0.16);
+            transform: translateY(-1px);
+        }
+
+        .page-action-button.shutdown,
+        .status-shutdown-button,
+        .confirm-dialog .confirm-button.danger {
+            background: linear-gradient(135deg, #ef4444, #dc2626);
+            color: #ffffff;
+            border: none;
+            box-shadow: none;
+        }
+
+        .page-action-button.shutdown:hover,
+        .status-shutdown-button:hover,
+        .confirm-dialog .confirm-button.danger:hover {
+            background: linear-gradient(135deg, #dc2626, #b91c1c);
+        }
+
+        .main-content {
+            gap: 16px;
+            padding: 14px;
+            background: linear-gradient(180deg, rgba(244, 247, 255, 0.72), rgba(238, 242, 255, 0.72));
+        }
+
+        .embedded-section,
+        .console-section {
+            border: 1px solid var(--theme-border);
+            border-radius: var(--theme-radius-lg);
+            background: var(--theme-card);
+            box-shadow: var(--theme-shadow-md);
+            overflow: hidden;
+        }
+
+        .embedded-section {
+            border-right-width: 1px;
+        }
+
+        .embedded-header {
+            border-bottom: 1px solid var(--theme-border);
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.95), rgba(242, 246, 255, 0.9));
+            color: #1e1b4b;
+            font-size: 15px;
+            letter-spacing: 0.3px;
+        }
+
+        .app-switcher {
+            gap: 8px;
+            padding: 10px;
+            border-bottom: 1px solid var(--theme-border);
+            background: linear-gradient(180deg, rgba(249, 250, 255, 0.96), rgba(241, 245, 255, 0.96));
+        }
+
+        .app-button {
+            border: 1px solid rgba(99, 102, 241, 0.2);
+            border-right-width: 1px;
+            border-radius: 12px;
+            background: #ffffff;
+            color: #3730a3;
+            font-weight: 600;
+            padding: 12px 10px;
+        }
+
+        .app-button.active {
+            color: #ffffff;
+            border-color: transparent;
+            background: linear-gradient(135deg, var(--theme-accent), #8b5cf6);
+            box-shadow: 0 8px 18px rgba(99, 102, 241, 0.28);
+        }
+
+        .app-button:not(.active):hover {
+            background: #f2f5ff;
+            color: #312e81;
+        }
+
+        .app-button.locked,
+        .app-button.locked:hover {
+            color: #94a3b8;
+            background: #f8fafc;
+            border-color: #e2e8f0;
+        }
+
+        .status-indicator {
+            width: 9px;
+            height: 9px;
+            top: 7px;
+            right: 7px;
+            box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.9);
+            background-color: #f43f5e;
+        }
+
+        .status-indicator.running {
+            background-color: #22c55e;
+        }
+
+        .status-indicator.starting {
+            background-color: #f59e0b;
+        }
+
+        .console-output {
+            border-top: 1px solid rgba(99, 102, 241, 0.15);
+            background: linear-gradient(180deg, #06090f, #0d1320);
+            color: #86efac;
+        }
+
+        .console-status-bar {
+            background: linear-gradient(180deg, rgba(51, 65, 85, 0.96), rgba(30, 41, 59, 0.94));
+            color: #bfdbfe;
+            border-bottom-color: rgba(147, 197, 253, 0.4);
+            box-shadow: 0 6px 14px rgba(15, 23, 42, 0.3);
+        }
+
+        .console-status-bar .status-details {
+            color: #93c5fd;
+        }
+
+        .status-bar {
+            border-top-width: 1px;
+            background: linear-gradient(180deg, rgba(250, 252, 255, 0.96), rgba(244, 247, 255, 0.96));
+            color: var(--theme-text-secondary);
+            padding: 12px 20px;
+        }
+
+        .message {
+            top: 24px;
+            right: 16px;
+            border-width: 1px;
+            border-color: var(--theme-border);
+            border-radius: 12px;
+            background: #ffffff;
+            color: #1f2937;
+            box-shadow: 0 16px 32px rgba(15, 23, 42, 0.16);
+        }
+
+        .message.success {
+            border-color: rgba(22, 163, 74, 0.4);
+            background: #f0fdf4;
+            color: #166534;
+        }
+
+        .message.error {
+            border-color: rgba(220, 38, 38, 0.4);
+            background: #fef2f2;
+            color: #991b1b;
+        }
+
+        .config-modal-overlay,
+        .confirm-overlay {
+            background: rgba(15, 23, 42, 0.48);
+            backdrop-filter: blur(3px);
+        }
+
+        .config-modal,
+        .confirm-dialog {
+            border: 1px solid rgba(129, 140, 248, 0.35);
+            border-radius: 16px;
+            background: #ffffff;
+            box-shadow: 0 26px 50px rgba(30, 41, 59, 0.24);
+        }
+
+        .config-modal-header,
+        .confirm-header,
+        .config-modal-footer,
+        .confirm-body {
+            border-color: rgba(129, 140, 248, 0.28);
+        }
+
+        .config-modal-header,
+        .confirm-header {
+            background: linear-gradient(180deg, rgba(248, 250, 255, 0.98), rgba(242, 246, 255, 0.94));
+        }
+
+        .confirm-dialog.danger .confirm-header,
+        .confirm-dialog.danger .confirm-body {
+            border-color: rgba(248, 113, 113, 0.45);
+        }
+
+        .config-close-button,
+        .confirm-close,
+        .config-password-toggle {
+            border-width: 1px;
+            border-color: var(--theme-border);
+            border-radius: 10px;
+            background: #ffffff;
+            color: #4338ca;
+        }
+
+        .config-close-button:hover,
+        .confirm-close:hover,
+        .config-password-toggle:hover,
+        .config-password-toggle.revealed {
+            background: #eef2ff;
+            color: #312e81;
+        }
+
+        .config-password-toggle svg,
+        .config-password-toggle:hover svg,
+        .config-password-toggle.revealed svg {
+            stroke: currentColor;
+        }
+
+        .config-group,
+        .confirm-pill {
+            border-width: 1px;
+            border-color: rgba(99, 102, 241, 0.28);
+            border-radius: 12px;
+            background: #fafbff;
+        }
+
+        .config-field-input {
+            border-width: 1px;
+            border-color: rgba(99, 102, 241, 0.34);
+            border-radius: 10px;
+            background: #ffffff;
+            color: #1f2937;
+        }
+
+        .config-field-input:focus {
+            border-color: #6366f1;
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+        }
+
+        .config-status-message.success {
+            color: var(--theme-success);
+        }
+
+        .config-status-message.error {
+            color: var(--theme-danger);
+        }
+
+        @media (max-width: 1200px) {
+            .search-row {
+                max-width: 100%;
+            }
+
+            .search-title {
+                font-size: 22px;
+            }
+        }
+
+        @media (max-width: 900px) {
+            body {
+                background:
+                    linear-gradient(140deg, var(--theme-bg-primary), var(--theme-bg-secondary));
+            }
+
+            .container {
+                max-width: calc(100vw - 18px);
+                height: calc(100vh - 18px);
+                margin: 9px auto;
+                border-radius: 16px;
+            }
+
+            .search-row {
+                flex-wrap: wrap;
+            }
+
+            .config-button {
+                min-height: 46px;
+                min-width: 130px;
+            }
+
+            .search-box {
+                min-width: 0;
+                width: 100%;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                gap: 12px;
+                padding: 10px;
+                height: auto;
+            }
+
+            .embedded-section {
+                border-bottom: 1px solid var(--theme-border);
+                height: 390px;
+            }
+
+            .console-section {
+                height: 320px;
+            }
+
+            .status-bar {
+                flex-wrap: wrap;
+                gap: 8px;
+            }
+
+            .status-shutdown-button {
+                width: 100%;
+            }
+        }
+
+        @media (max-width: 560px) {
+            .search-section {
+                padding: 16px 14px 14px;
+            }
+
+            .search-title {
+                font-size: 19px;
+                margin-bottom: 14px;
+            }
+
+            .search-input,
+            .search-button,
+            .upload-button {
+                font-size: 14px;
+                padding-top: 12px;
+                padding-bottom: 12px;
+            }
+
+            .app-switcher {
+                flex-wrap: wrap;
+            }
+
+            .app-button {
+                min-width: calc(50% - 6px);
+            }
+
+            .config-modal-footer {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 10px;
+            }
+
+            .config-modal-footer-actions {
+                width: 100%;
+            }
+
+            .config-save-button,
+            .config-start-button {
+                flex: 1;
+            }
+        }
     </style>
 
     <!-- PDF中文字体数据 (优化后的子集字体，包含6763个GB2312汉字) -->

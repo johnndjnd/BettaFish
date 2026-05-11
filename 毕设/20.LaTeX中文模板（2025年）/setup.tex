@@ -14,11 +14,8 @@
     %
     % 标题
     %
-    zh / title           = {上海交通大学学位论文 \LaTeX{} 论文格式模板},
-    en / title           = {DISSERTATION TEMPLATE FOR BACHELOR 
-DEGREE OF ENGINEERING IN 
-SHANGHAI JIAO TONG UNIVERSITY 
-},
+    zh / title           = {基于多模态数据的AI股票分析助理},
+    en / title           = {AI Stock Analysis Assistant Based on Multi-Modal Data},
     %
     % 标题页标题
     %   可使用“\\”命令手动控制换行
@@ -28,18 +25,18 @@ SHANGHAI JIAO TONG UNIVERSITY
     %
     % 关键词
     %
-    zh / keywords        = {学位论文，论文格式，规范化，模板},
-    en / keywords        = { dissertation, dissertation format, standardization, template},
+    zh / keywords        = {多模态数据，股票分析，多智能体，检索增强生成，智能投研},
+    en / keywords        = {multimodal data, stock analysis, multi-agent system, retrieval-augmented generation, AI-assisted investment research},
     %
     % 姓名
     %
-    zh / author          = {张三},
-    en / author          = {\textbf{Zhang San}},
+    zh / author          = {易中富},
+    en / author          = {\textbf{Zhongfu Yi}},
     %
     % 指导教师
     %
-    zh / supervisor      = {李四},
-    en / supervisor      = {\textbf{Li Si}},
+    zh / supervisor      = {唐新怀},
+    en / supervisor      = {\textbf{Xinhuai Tang}},
     %
     % 副指导教师
     %
@@ -48,33 +45,33 @@ SHANGHAI JIAO TONG UNIVERSITY
     %
     % 学号
     %
-    id              = {520XXXXXXXX},
+    id              = {520030910092},
     %
     % 学位
     %   本科生不需要填写
     %
     zh / degree          = {学士},
-    en / degree          = {Master of Engineering},
+    en / degree          = {Bachelor of Engineering},
     %
     % 专业
     %
-    zh / major           = {工业工程},
-    en / major           = {A Very Important Major},
+    zh / major           = {软件工程},
+    en / major           = {Software Engineering},
     %
     % 所属院系
     %
-    zh / department      = {机械与动力工程学院},
-    en / department      = {School of XXXXXXX},
+    zh / department      = {计算机学院},
+    en / department      = {School of Computer Science},
     %
     % 答辩日期
     %   使用 ISO 格式 (yyyy-mm-dd)；默认为当前时间
     %
-     date                 = {2023-06},
+     date                 = {2026-05},
     %
     % 标题页显示日期
     %   覆盖对应标题页的日期显示，原样输出
     %
-     zh / display-date    = {20XX 年 XX 月},
+     zh / display-date    = {2026 年 5 月},
     %
     % 资助基金
     %
@@ -100,7 +97,7 @@ SHANGHAI JIAO TONG UNIVERSITY
   % 名称设置
   %
   name = {
-    % bib             = {References},
+    bib             = {参\hspace{\ccwd}考\hspace{\ccwd}文\hspace{\ccwd}献},
     % ack             = {谢\hspace{\ccwd}辞},
     % achv            = {攻读学位期间完成的论文},
     digest={},
@@ -111,7 +108,12 @@ SHANGHAI JIAO TONG UNIVERSITY
 %   biblatex-gb7714-2015 常用选项
 %     gbnamefmt=lowercase     姓名大小写由输入信息确定
 %     gbpub=false             禁用出版信息缺失处理
-\usepackage[backend=biber,style=gb7714-2015]{biblatex}
+\usepackage[
+  backend=biber,
+  style=gb7714-2015,
+  maxbibnames=3,
+  minbibnames=3
+]{biblatex}
 % 文献表字体
 % \renewcommand{\bibfont}{\zihao{5}\fixedlineskip{15.6bp}}
 % 文献表条目间的间距

@@ -2,10 +2,11 @@
 
 \begin{abstract}[zh]
 \addcontentsline{toc}{chapter}{摘 \quad 要}
-  本课题来源于一个很具体的开发场景：在日常观察热点事件时，单看K线和技术指标经常解释不了短期波动，手工整理新闻和评论又非常耗时。为解决这个问题，本文实现了一个多模态股票分析助理，把“抓数据、做分析、出报告”放在同一条流水线上运行。
-  \par 系统采用“热点提取+关键词深挖”的采集方式，覆盖新闻源和社交平台讨论；行情侧通过 AkShare 接入，包含实时行情、历史K线及 MA、RSI、MACD 指标。分析环节由多 Agent 分工完成，最终输出事件概览、板块影响、证据引用和风险提示四类内容，便于后续人工复核。
-  \par 中期检查阶段，系统主链路已经可连续运行，但也暴露出三类工程问题：反爬导致的数据缺口、低质量文本比例偏高、长上下文调用成本偏高。针对这些问题，本文在实现中加入了请求节流、多源补偿、语义去重、缓存复用等策略，并把证据追踪字段（如 \texttt{traceId}）保留到输出端，方便排错和复盘。
-  \par 本文现阶段结论不是“预测能力已完成”，而是验证了该系统在本科项目条件下可实现、可运行、可继续优化。下一步将补齐定量评测，重点考察方向判断准确率、情绪评分与市场走势一致性，以及不同市场环境下的稳定性。
+针对股票市场热点事件更新快，传播广的特点，同时方便研究人员观察舆情，热点事件对股市走势的影响，本文设计并实现了一个结合多模态数据和多智能体协同的股票分析系统。面向投资研究辅助场景，重点解决新闻、社交平台内容以及行情数据之间的信息整合与分析问题。
+
+在系统设计上，本文实现了网页检索、舆情分析、多模态分析、结果汇总和报告生成等模块，并通过多智能体协同完成整体分析流程。在数据处理方面，系统完成了多来源数据采集、字段统一、数据去重和噪声过滤。在算法实现方面，系统支持事件提取、情绪统计、板块影响分析以及基于证据的结果生成。在工程实现方面，加入了统一消息协议、缓存与重试机制、容错处理以及日志追踪功能，提高了系统运行稳定性。
+
+实验结果表明，相比单智能体方案，多智能体协同在信息引用完整性和处理效率方面表现更好，能够在较短时间内生成结构化分析报告，同时保留结论来源和风险提示。不过，系统目前仍存在数据覆盖范围有限、多模态语义理解能力不足以及长期稳定性验证不够充分等问题。总体来看，本文完成了一个能够实际运行的股票分析辅助系统，也为后续功能扩展和性能优化提供了基础。
 \end{abstract}
 
 {
@@ -13,10 +14,10 @@
 % The template's default Latin font (e.g., TeX Gyre Heros/Termes) is used.
 \begin{abstract}[en]
 \addcontentsline{toc}{chapter}{ABSTRACT}
-This thesis implements an event-driven stock analysis assistant under a practical engineering setting. The starting point is simple: technical indicators alone are often not enough to explain short-term market moves after major events, while manual evidence collection is slow and hard to scale.
-\par The system runs an end-to-end pipeline of collection, analysis, and reporting. On the data side, it uses a two-stage strategy (hot-topic discovery plus keyword-focused crawling) across news and social platforms. On the market side, AkShare is used to access real-time quotes, historical K-line data, and indicators such as MA, RSI, and MACD.
-\par At the mid-term stage, the workflow is runnable in continuous use. Three bottlenecks are observed during implementation: anti-bot restrictions causing data gaps, noisy raw text with low information density, and high token cost in long-context multi-agent calls. The current version introduces practical fixes, including request throttling, multi-source fallback, semantic deduplication, and cache reuse.
-\par The current conclusion is not that forecasting performance is complete, but that the system is buildable and maintainable within an undergraduate project scope. Next-stage work will focus on quantitative evaluation, especially directional accuracy, sentiment-market consistency, and robustness across market regimes.
+To address the characteristics of stock market hot events, which spread quickly and widely, and to help researchers observe public sentiment and the impact of hot events on stock price movements, this paper designs and implements a stock analysis system based on multimodal data and multi-agent collaboration. The system is oriented toward investment research assistance and mainly focuses on integrating and analyzing news, social media content, and market data.
 
+In terms of system design, the paper implements modules including web retrieval, sentiment analysis, multimodal analysis, result summarization, and report generation, while the overall workflow is completed through multi-agent collaboration. For data processing, the system supports multi-source data collection, field normalization, data deduplication, and noise filtering. In terms of algorithms, the system provides event extraction, sentiment statistics, sector impact analysis, and evidence-based result generation. From the engineering perspective, unified message protocols, cache and retry mechanisms, fault tolerance handling, and log tracing are introduced to improve system stability.
+
+Experimental results show that compared with a single-agent solution, the multi-agent collaborative approach performs better in information citation completeness and processing efficiency. The system can generate structured analysis reports within a short time while retaining conclusion sources and risk warnings. However, the current system still has some limitations, including limited data coverage, insufficient deep semantic understanding of multimodal information, and inadequate long-term stability verification. Overall, this work implements a practical stock analysis assistant system and provides a foundation for future function expansion and performance optimization.
 \end{abstract}
 }

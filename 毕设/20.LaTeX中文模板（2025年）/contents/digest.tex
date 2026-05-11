@@ -1,8 +1,21 @@
 % !TEX root = ../main.tex
 
 \begin{digest}
-This work builds a multimodal stock analysis assistant with a clear engineering goal: reduce manual effort in collecting event evidence and turn scattered information into a checkable report.
-\par The implemented pipeline contains three stages. First, a two-step crawler (hot-topic detection and keyword-driven deep crawling) collects evidence from news and social platforms. Second, multiple agents split the analysis task into retrieval, organization, scoring, and synthesis. Third, a report engine outputs structured sections with evidence references and risk notes. Market-side data is connected through AkShare, including real-time quotes, historical K-line data, and MA/RSI/MACD indicators.
-\par By the mid-term checkpoint, the full loop is already runnable. Real tests reveal three recurring issues: anti-bot policies causing unstable collection, noisy user-generated text reducing signal quality, and increased token cost in long-context agent calls. The system currently addresses these issues with throttled requests, multi-source fallback, semantic deduplication, and cache reuse.
-\par The next stage is centered on measurable evaluation rather than feature expansion only. Planned metrics include directional accuracy, sentiment-market consistency, and robustness under different market conditions. This project is therefore positioned as a working and extensible prototype, not a finished trading model.
+\par 本文面向“热点事件驱动的股票研究辅助”这一实际需求，完成了一个基于多模态数据与多智能体协同机制的 AI 股票分析助理原型。研究动机来自真实使用场景中的两个核心矛盾：一方面，新闻、公告、社交平台和多媒体内容更新速度快、异构性强，人工在有限时间内难以完成有效整理；另一方面，单纯依赖大语言模型直接生成报告，容易出现证据不足与结论不可追溯的问题。基于此，本文以“证据先行、协同推理、结构化输出”为主线，尝试构建一条从问题输入到报告输出的可运行闭环。
+
+\par 在系统目标上，本文将研究边界限定为投资研究辅助，而非自动交易决策。系统不输出买卖点位、不提供仓位建议，重点是帮助用户快速理解事件背景、识别潜在影响板块、查看主要驱动因素与风险项，并能够回溯关键结论对应的数据来源。这一定位保证了系统在学术原型阶段的可控性，也符合金融分析场景“高不确定性、重证据链”的实际要求。
+
+\par 在方法设计上，系统采用多智能体分工协作架构，核心包含网页检索智能体、舆情分析智能体、多模态分析智能体、主持合议智能体与报告生成模块。前端接收用户自然语言问题后，协同层先进行任务初始化与拆分，随后各分析智能体并行执行，形成阶段性结果；主持模块负责处理冲突信息与证据权衡；报告模块在模板约束下完成结构化生成，并执行一致性检查与风险提示补充。若检测到证据不足或表达冲突，系统会触发补充检索、局部重写或流程级降级，实现可回流的迭代修正机制。
+
+\par 在数据层实现中，本文将输入划分为结构化与非结构化两类。结构化数据主要来自 AkShare 行情接口，包含价格与技术指标等可量化信息；非结构化数据覆盖新闻、社交文本、图片与视频描述等。针对多源异构与高噪声问题，系统建立了统一字段映射、去重过滤、相关性筛选与聚类抽样流程，并在关键记录中保留来源、时间戳与证据引用标识，为后续分析与审计提供基础。
+
+\par 在算法层实现中，系统采用“先检索、后分析”的检索增强路径，并围绕事件识别、情绪汇总、板块影响评估与风险约束生成开展模块化设计。情绪分析使用多语言情感模型进行片段级判断与事件级加权汇总；板块评估综合考虑关联度、时效性、来源可信度与风险权重；提示词工程中固定任务目标、证据输入、输出格式与约束条件，明确禁止无依据的绝对化结论。该设计在保持生成效率的同时，提升了输出稳定性与可解释性。
+
+\par 在工程实现方面，系统构建了统一消息协议与状态管理机制。协议字段覆盖任务编号、输入摘要、输出载荷、置信度与证据引用，降低跨模块耦合；共享状态区记录检索历史、段落草稿与反思轮次，支持多轮追问中的增量复用。为提升可靠性，系统引入请求级重试、来源级回退与流程级降级三层容错策略，并通过运行日志与审计日志实现问题定位与过程复盘。
+
+\par 在实验与结果观察中，本文通过案例测试与对照实验验证系统有效性。案例测试表明，系统能够在分钟级完成多源信息整理并生成可读报告；对照实验显示，多智能体方案在证据引用率与平均处理时长方面优于单智能体基线。同时，在提示中显式强调信息源约束后，报告证据引用率明显提升，说明“证据约束优先”的策略对抑制模型幻觉具有积极作用。需要指出的是，多智能体协同会增加 Token 开销，系统在性能与成本之间仍需进一步平衡。
+
+\par 本文也对系统局限进行了明确讨论。首先，外部平台反爬与接口波动会影响数据连续性；其次，多模态内容理解仍以轻量语义提取为主，对反讽、隐喻等深层表达处理能力有限；再次，部分参数依赖经验调优，尚缺少更系统的自动优化机制；最后，当前评测时间窗口较短，长期稳健性仍需更多样本验证。因此，现阶段结论更适合用于研究辅助与线索发现，不适合被解释为确定性预测结果。
+
+\par 后续工作将围绕四个方向展开：一是扩展高质量数据源并提升采集稳定性；二是完善检索重排与证据冲突消解策略；三是强化跨轮次状态共享与动态调度能力；四是建立更完整的长期评测体系与风险治理机制。总体而言，本文在毕业设计约束下完成了一个可运行、可追溯、可迭代的系统原型，其主要贡献不在于单一模型精度突破，而在于将数据治理、协同分析与报告生成组织为一条工程可落地的研究辅助链路，为后续深化优化提供了清晰起点。
 \end{digest}

@@ -1,7 +1,8 @@
 % !TeX encoding = UTF-8
 
 % 载入 SJTUThesis 模版
-\documentclass[type=bachelor,oneside]{sjtuthesis}
+% openany：新章可从偶数页起，避免 twoside+openright 在章首插入整页空白
+\documentclass[type=bachelor,twoside,openany]{sjtuthesis}
 % 选项
 %   type=[doctor|master|bachelor],     % 可选（默认：master），论文类型
 %   zihao=[-4|5],                      % 可选（默认：-4），正文字号大小
@@ -45,6 +46,7 @@
 \renewcommand{\cftchapfont}{\zihao{4}\bfseries}
 \renewcommand{\cftsecfont}{\zihao{-4}}
 \renewcommand{\cftsubsecfont}{\zihao{5}}
+\setcounter{tocdepth}{2}
 % 目录
 \tableofcontents
 }
@@ -70,9 +72,7 @@
 \input{contents/chapter_2}
 \input{contents/chapter_3}
 \input{contents/chapter_4}
-\input{contents/chapter_5}
 \input{contents/chapter_6}
-\input{contents/chapter_7}
 \input{contents/chapter_8}
 }
 
@@ -123,6 +123,8 @@
 % 附录中图表不加入索引
 \captionsetup{list=no}
 \input{contents/appendix_1}
+\input{contents/appendix_2_ai_usage}
+\input{contents/appendix_3_academic_integrity}
 }
 
 
