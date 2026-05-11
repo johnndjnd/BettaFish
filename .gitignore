@@ -47,6 +47,8 @@ coverage.xml
 .hypothesis/
 .pytest_cache/
 cover/
+final_report/
+BettaFish/
 
 # Translations
 *.mo
@@ -323,7 +325,7 @@ test_results/
 
 # Office 文件临时
 ~$*
-
+MindSpider/DeepSentimentCrawling/MediaCrawler/browser_data/
 # ==== 版本控制 ====
 # Git
 .git/
